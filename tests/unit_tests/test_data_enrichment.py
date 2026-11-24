@@ -46,6 +46,7 @@ DIRIGEANTS_PP = json.dumps(
             "role_description": "Président",
             "date_mise_a_jour": "2026-01-01",
             "est_protege": 0,
+            "date_demission": None,
         },
         {
             "siren": "123456789",
@@ -57,6 +58,7 @@ DIRIGEANTS_PP = json.dumps(
             "role_description": "Directeur général",
             "date_mise_a_jour": "2026-01-01",
             "est_protege": 0,
+            "date_demission": None,
         },
     ]
 )
@@ -89,6 +91,7 @@ DIRIGEANTS_PM = json.dumps(
             "role_description": "Président de SAS",
             "forme_juridique": "SAS",
             "date_mise_a_jour": "2026-01-01",
+            "date_demission": None,
         }
     ]
 )
@@ -111,6 +114,7 @@ def dirigeant_pp(nom, prenoms, role_description, nom_usage=None, est_protege=0):
         "role_description": role_description,
         "date_mise_a_jour": "2026-01-01",
         "est_protege": est_protege,
+        "date_demission": None,
     }
 
 
@@ -144,6 +148,7 @@ def test_format_dirigeants_pm_sorts_by_siren_denomination_and_role():
             "role_description": role_description,
             "forme_juridique": "SAS",
             "date_mise_a_jour": "2026-01-01",
+            "date_demission": None,
         }
 
     dirigeants, _ = format_dirigeants_pm(
