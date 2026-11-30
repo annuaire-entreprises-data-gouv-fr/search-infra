@@ -108,10 +108,11 @@ def format_slug(
     nom_commercial_siege=None,
     statut_diffusion=None,
     nature_juridique_unite_legale=None,
+    est_protege_legacy=False,
 ):
     """Generate a slug based on company information."""
-    # If a personne physique company is non-diffusible, use only the SIREN as the slug
-    if statut_diffusion == "P" and not is_personne_morale_insee(
+    # If a personne physique company is in diffusion partielle or protégée legacy, use only the SIREN as the slug
+    if (statut_diffusion == "P" or est_protege_legacy) and not is_personne_morale_insee(
         nature_juridique_unite_legale
     ):
         return slugify(siren)
