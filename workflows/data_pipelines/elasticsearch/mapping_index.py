@@ -272,8 +272,8 @@ class SiegeMapping(InnerDoc):
 
 
 class EluMapping(InnerDoc):
-    nom = Text(analyzer=annuaire_analyzer)
-    prenom = Text(analyzer=annuaire_analyzer)
+    nom = Text(analyzer=annuaire_analyzer, fields={"keyword": Keyword()})
+    prenom = Text(analyzer=annuaire_analyzer, fields={"keyword": Keyword()})
     date_naissance = Date()
     sexe = Keyword()
     fonction = Text()
