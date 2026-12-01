@@ -1,26 +1,30 @@
-"""
 import pytest
-from data_pipelines_annuaire.workflows.data_pipelines.elasticsearch.data_enrichment import (
-    is_service_public,
-)
 
-# Sample URSSAF SIREN numbers for testing
-urssaf_siren_numbers = {"123456789", "987654321"}
+from data_pipelines_annuaire.workflows.data_pipelines.elasticsearch.data_enrichment import (
+    format_slug,
+)
 
 
 @pytest.mark.parametrize(
-    "nature_juridique, siren, expected",
+    "statut_diffusion, nature_juridique, est_protege_legacy, expected",
     [
-        ("4711", "123456789", True),  # Valid prefix
-        ("72", "987654321", True),  # Valid prefix
-        ("1234", "320252489", True),  # BPI France
-        ("1234", "123456789", True),  # URSSAF SIREN
-        ("4120", "775663438", False),  # RATP should be excluded
-        ("1234", "111111111", False),  # Non-public SIREN
-        ("", "123456789", False),  # Empty nature juridique
-        (None, "123456789", False),  # None nature juridique
+        ("O", "5710", False, "societe-dupont-sd-123456789"),
+        ("O", "5710", True, "societe-dupont-sd-123456789"),
+        ("P", "5710", False, "societe-dupont-123456789"),
+        ("O", "1000", False, "societe-dupont-sd-123456789"),
+        ("P", "1000", False, "123456789"),
+        ("O", "1000", True, "123456789"),
+        ("O", "2110", True, "123456789"),
+        ("O", None, True, "societe-dupont-sd-123456789"),
     ],
 )
-def test_is_service_public(nature_juridique, siren, expected):
-    assert is_service_public(nature_juridique, siren) == expected
-"""
+def test_format_slug(statut_diffusion, nature_juridique, est_protege_legacy, expected):
+    slug = format_slug(
+        "societe dupont",
+        "123456789",
+        sigle="SD",
+        statut_diffusion=statut_diffusion,
+        nature_juridique_unite_legale=nature_juridique,
+        est_protege_legacy=est_protege_legacy,
+    )
+    assert slug == expected

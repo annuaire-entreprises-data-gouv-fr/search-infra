@@ -8,6 +8,7 @@ from data_pipelines_annuaire.config import (
 )
 from data_pipelines_annuaire.helpers.object_storage import ObjectStorageClient
 from data_pipelines_annuaire.helpers.sqlite_client import SqliteClient
+from data_pipelines_annuaire.helpers.utils import sqlite_str_to_bool
 from data_pipelines_annuaire.workflows.data_pipelines.elasticsearch.data_enrichment import (
     format_nom_complet,
     format_slug,
@@ -60,6 +61,7 @@ def create_sitemap():
             ):
                 if not ul["activite_principale_unite_legale"]:
                     ul["activite_principale_unite_legale"] = ""
+                est_protege_legacy = sqlite_str_to_bool(ul["est_protege_legacy"])
                 nom_complet = format_nom_complet(
                     nom_raison_sociale=ul["nom_raison_sociale"],
                 )
@@ -70,6 +72,7 @@ def create_sitemap():
                     ul["nom_commercial"],
                     ul["statut_diffusion_unite_legale"],
                     ul["nature_juridique_unite_legale"],
+                    est_protege_legacy,
                 )
 
                 code_localisation = ul["code_postal"]
@@ -77,7 +80,12 @@ def create_sitemap():
                     code_localisation = ul["code_commune"]
                 if not code_localisation and ul["code_pays_etranger"]:
                     code_localisation = ul["code_pays_etranger"]
-                if not code_localisation:
+                if not code_localisation or (
+                    est_protege_legacy
+                    and not is_personne_morale_insee(
+                        ul["nature_juridique_unite_legale"]
+                    )
+                ):
                     code_localisation = ""
                 # Clean the field to avoid corrupted sitemap csv entries
                 code_localisation = code_localisation.replace(",", "").replace("'", "")

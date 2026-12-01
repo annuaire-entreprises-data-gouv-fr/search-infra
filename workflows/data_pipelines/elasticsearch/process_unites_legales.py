@@ -257,6 +257,7 @@ def process_unites_legales(chunk_unites_legales_sqlite):
             get_nom_commercial(unite_legale_processed),
             unite_legale["statut_diffusion_unite_legale"],
             unite_legale["nature_juridique_unite_legale"],
+            unite_legale_processed.get("est_protege_legacy", False),
         )
 
         # Convention collective

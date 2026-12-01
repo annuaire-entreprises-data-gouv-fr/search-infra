@@ -13,7 +13,7 @@ select_sitemap_fields_query = """SELECT
         st.nom_commercial,
         ul.activite_principale_unite_legale,
         ul.statut_diffusion_unite_legale,
-        ul.nature_juridique_unite_legale
+        ul.est_protege_legacy
         FROM
             unite_legale ul
         JOIN
