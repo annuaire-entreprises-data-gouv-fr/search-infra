@@ -123,6 +123,7 @@ class DirigeantPPMapping(InnerDoc):
     role = Text(analyzer=annuaire_analyzer)
     date_mise_a_jour = Date()
     est_protege = Boolean()
+    date_demission = Date()
 
 
 class DirigeantPMMapping(InnerDoc):
@@ -131,6 +132,7 @@ class DirigeantPMMapping(InnerDoc):
     role = Text(analyzer=annuaire_analyzer)
     forme_juridique = Keyword()
     date_mise_a_jour = Date()
+    date_demission = Date()
 
 
 class SuccessionEntryMapping(InnerDoc):
@@ -416,6 +418,7 @@ class UniteLegaleMapping(InnerDoc):
     nature_juridique_unite_legale = Keyword()
     nom = Text(analyzer=annuaire_analyzer)
     nom_raison_sociale = Text(analyzer=annuaire_analyzer, fields={"keyword": Keyword()})
+    noms_de_domaine = Keyword()
     nombre_etablissements = Integer()  # NaN can't be stored in an integer array
     nombre_etablissements_ouverts = Integer()
     numero_rnf = Keyword()
