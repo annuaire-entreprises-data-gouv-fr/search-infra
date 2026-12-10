@@ -437,6 +437,10 @@ def format_personnes_physiques(
             personne_physique_processed["date_demission"] = personne_physique[
                 "date_demission"
             ]
+        if personne_physique["qualite_artisan"]:
+            personne_physique_processed["qualite_artisan"] = personne_physique[
+                "qualite_artisan"
+            ]
         personnes_physiques_processed.append(personne_physique_processed)
 
         # The text search reads this flat list so a protected dirigeant left in it

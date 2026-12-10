@@ -267,3 +267,22 @@ WHERE EXISTS (
       AND geo_stats.longitude IS NOT NULL
     )
 """
+
+create_table_code_aprm_query = """
+    CREATE TABLE code_aprm (
+        siret TEXT, rang INTEGER, code_aprm TEXT, PRIMARY KEY (siret, rang)
+    )
+"""
+
+# Rows are ordered so the first valid code_aprm gets the rang 1
+# See the documentation of the rank_code_aprm() function to understand the sorting logic
+select_rne_activites_code_aprm_query = """
+    SELECT siret, code_aprm
+    FROM db_rne.activite
+    WHERE code_aprm IS NOT NULL
+    ORDER BY siret, indicateur_principal DESC, date_fin IS NULL DESC, date_debut DESC
+"""
+
+insert_code_aprm_query = (
+    "INSERT INTO code_aprm (siret, code_aprm, rang) VALUES (?, ?, ?)"
+)

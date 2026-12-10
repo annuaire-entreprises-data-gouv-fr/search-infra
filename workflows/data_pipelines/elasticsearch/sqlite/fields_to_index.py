@@ -55,13 +55,14 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
                     'nationalite', nationalite,
                     'role_description', role_description,
                     'est_protege', est_protege,
-                    'date_demission', date_demission
+                    'date_demission', date_demission,
+                    'qualite_artisan', qualite_artisan
                     )
                 ) FROM
                 (
                     SELECT siren, date_mise_a_jour, date_de_naissance, nom,
                     nom_usage, prenoms, nationalite, role_description,
-                    est_protege, date_demission
+                    est_protege, date_demission, qualite_artisan
                     FROM dirigeant_pp
                     WHERE siren = unite_legale.siren
                 )
@@ -93,6 +94,7 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
                         'ancien_siege',ancien_siege,
                         'caractere_employeur',caractere_employeur,
                         'cedex',cedex,
+                        'code_aprm',code_aprm,
                         'code_pays_etranger',code_pays_etranger,
                         'code_postal',code_postal,
                         'commune',commune,
@@ -155,6 +157,7 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
                         etablissement.ancien_siege,
                         etablissement.caractere_employeur,
                         etablissement.cedex,
+                        code_aprm.code_aprm,
                         etablissement.code_pays_etranger,
                         etablissement.code_postal,
                         etablissement.commune,
@@ -221,6 +224,7 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
                         FROM etablissement
                         LEFT JOIN finess_geographique ON finess_geographique.siret = etablissement.siret
                         LEFT JOIN agence_bio ON agence_bio.siret = etablissement.siret
+                        LEFT JOIN code_aprm ON code_aprm.siret = etablissement.siret AND code_aprm.rang = 1
                         LEFT JOIN convention_collective ON convention_collective.siret = etablissement.siret
                         LEFT JOIN opco ON opco.siret = etablissement.siret
                         LEFT JOIN rge ON rge.siret = etablissement.siret
