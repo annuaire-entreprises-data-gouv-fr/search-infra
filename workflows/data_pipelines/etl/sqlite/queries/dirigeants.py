@@ -10,7 +10,8 @@ create_table_dirigeant_pp_query = """
             prenoms,
             nationalite,
             role_description,
-            date_demission
+            date_demission,
+            qualite_artisan
         )
     """
 
@@ -54,7 +55,7 @@ def get_chunk_dirig_pm_from_db_query(chunk_size, iterator):
 def get_chunk_dirig_pp_from_db_query(chunk_size, iterator):
     query = f"""
         SELECT siren, date_mise_a_jour, date_de_naissance, role,
-        nom, nom_usage, prenoms, nationalite, {DATE_DEMISSION}
+        nom, nom_usage, prenoms, nationalite, qualite_artisan, {DATE_DEMISSION}
         FROM dirigeant_pp
         WHERE siren IN
             (
@@ -96,4 +97,13 @@ update_est_protege_legacy_unite_legale_query = """
         UPDATE unite_legale
         SET est_protege_legacy = 1
         WHERE siren IN (SELECT value FROM json_each(?))
+    """
+
+get_unknown_qualites_artisan_query = """
+        SELECT qualite_artisan, COUNT(*) AS count
+        FROM dirigeant_pp
+        WHERE qualite_artisan IS NOT NULL
+        AND qualite_artisan NOT IN (SELECT value FROM json_each(?))
+        GROUP BY qualite_artisan
+        ORDER BY count DESC
     """
