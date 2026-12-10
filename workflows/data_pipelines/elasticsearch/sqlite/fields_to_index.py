@@ -158,7 +158,9 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
                         etablissement.commune,
                         etablissement.complement_adresse,
                         etablissement.date_creation,
-                        etablissement.date_debut_activite,
+                        -- The current date_debut_activite logic is wrong
+                        -- so we index null until it is fixed
+                        NULL as date_debut_activite,
                         etablissement.date_fermeture_etablissement as date_fermeture,
                         etablissement.distribution_speciale,
                         etablissement.enseigne_1,
