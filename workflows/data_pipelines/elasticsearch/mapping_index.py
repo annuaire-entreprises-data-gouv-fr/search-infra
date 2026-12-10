@@ -124,6 +124,7 @@ class DirigeantPPMapping(InnerDoc):
     date_mise_a_jour = Date()
     est_protege = Boolean()
     date_demission = Date()
+    qualite_artisan = Keyword()
 
 
 class DirigeantPMMapping(InnerDoc):

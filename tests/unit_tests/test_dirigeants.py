@@ -1,11 +1,14 @@
 import json
 import sqlite3
 
+import pytest
+
 from data_pipelines_annuaire.workflows.data_pipelines.elasticsearch.data_enrichment import (
     format_dirigeants_pm,
     format_personnes_physiques,
 )
 from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.dirigeants import (
+    clean_qualite_artisan,
     preprocess_dirigeant_pm,
     preprocess_dirigeant_pp,
 )
@@ -44,10 +47,14 @@ def test_map_dirigeant_pp_joins_prenoms():
 
 def test_preprocess_dirigeant_pp_keeps_one_row_per_role():
     conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE dirigeant_pp (siren, nom, prenoms, nom_usage, role)")
+    conn.execute(
+        "CREATE TABLE dirigeant_pp "
+        "(siren, nom, prenoms, nom_usage, role, qualite_artisan)"
+    )
     conn.executemany(
-        "INSERT INTO dirigeant_pp VALUES ('123456789', 'de Maupassant', 'Guy', NULL, ?)",
-        [("40",), ("75",), ("40",), (None,)],
+        "INSERT INTO dirigeant_pp "
+        "VALUES ('123456789', 'de Maupassant', 'Guy', NULL, ?, ?)",
+        [("40", "MAITRE ARTISAN"), ("75", None), ("40", None), (None, None)],
     )
     result = preprocess_dirigeant_pp(conn.execute("SELECT * FROM dirigeant_pp"))
     assert result["nom"].tolist() == ["DE MAUPASSANT"] * 4
@@ -57,6 +64,7 @@ def test_preprocess_dirigeant_pp_keeps_one_row_per_role():
         "Liquidateur",
         None,
     ]
+    assert result["qualite_artisan"].tolist() == ["Maître artisan", None, None, None]
 
 
 def test_preprocess_dirigeant_pm_keeps_one_row_per_role():
@@ -89,6 +97,7 @@ def personne(prenoms, date_de_naissance, role, role_description, date_demission=
         "role": role,
         "role_description": role_description,
         "date_demission": date_demission,
+        "qualite_artisan": None,
     }
 
 
@@ -129,3 +138,24 @@ def test_date_demission_only_when_mention_demission_is_set():
     )
     rows = conn.execute(f"SELECT {DATE_DEMISSION} FROM dirigeant_pp").fetchall()
     assert rows == [("1890-06-30",), (None,), (None,), (None,)]
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("ARTISAN", "Artisan"),
+        ("Artisan d'art", "Artisan d'art"),
+        ("MAITRE ARTISAN", "Maître artisan"),
+        ("titre artisan maître", "Maître artisan"),
+        ("  Maître   Artisan  ", "Maître artisan"),
+        ("ARTISAN MAITRE D'ART", "Maître artisan en métier d'art"),
+        ("Maître artisan métiers d'art", "Maître artisan en métier d'art"),
+        ("SANS QUALIFICATION", None),
+        ("Sans titre", None),
+        ("", None),
+        (None, None),
+        ("Compagnon", "Compagnon"),
+    ],
+)
+def test_clean_qualite_artisan(value, expected):
+    assert clean_qualite_artisan(value) == expected
