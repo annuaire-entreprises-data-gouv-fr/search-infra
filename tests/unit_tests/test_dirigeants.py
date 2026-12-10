@@ -31,6 +31,7 @@ def personne(prenoms, date_de_naissance, role, role_description, date_demission=
         "role": role,
         "role_description": role_description,
         "date_demission": date_demission,
+        "qualite_artisan": None,
     }
 
 

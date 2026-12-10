@@ -1,5 +1,7 @@
 import logging
+import re
 import shutil
+from collections.abc import Iterable, Iterator
 from typing import Literal
 
 import pandas as pd
@@ -222,6 +224,48 @@ ETABLISSEMENT_RENAME_COLUMNS = {
     "coordonneeLambertAbscisseEtablissement": "x",
     "coordonneeLambertOrdonneeEtablissement": "y",
 }
+
+
+# NAFA code, the NAF code followed by a 2 letters (artisanal subdivision)
+CODE_APRM_PATTERN = re.compile(r"\d{4}[A-Z]{2}")
+
+
+def clean_code_aprm(code_aprm: str | None) -> str | None:
+    """
+    Format the RNE code APRM like the INSEE one, e.g. 43.21A-B gives 4321AB.
+    Around 5 % of the RNE codes are dotted and a few have only the NAF code so they are dropped.
+    """
+    if code_aprm is None:
+        return None
+    code_aprm = re.sub(r"[.\-\s]", "", code_aprm).upper()
+    return code_aprm if CODE_APRM_PATTERN.fullmatch(code_aprm) else None
+
+
+def rank_code_aprm(
+    activites: Iterable[tuple[str, str]],
+) -> Iterator[tuple[str, str, int]]:
+    """
+    Rank the valid code APRM of each siret, the rang 1 is the indexed one.
+
+    The RNE sets the code APRM on each activité of an établissement, not on the établissement.
+    Data was sorted in the query to make sure we pick the right code APRM first.
+    Ordering:
+        1. Siret so all the code APRM of an établissement are grouped together
+        2. indicateur_principal = 1 first, we give higher priority to the activité principale.
+           ~20 % of the établissements with a code APRM have it on a secondary activité only,
+           mostly an artisanal activité next to a commercial activité principale.
+        3. Active activités first.
+        4. Most recent date_debut first
+    """
+    previous_siret = None
+    rang = 0
+    for siret, code_aprm in activites:
+        code_aprm = clean_code_aprm(code_aprm)
+        if code_aprm is None:
+            continue
+        rang = rang + 1 if siret == previous_siret else 1
+        previous_siret = siret
+        yield siret, code_aprm, rang
 
 
 def preprocess_etablissement_data(file_type: Literal["stock", "flux"]):

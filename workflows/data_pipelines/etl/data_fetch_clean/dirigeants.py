@@ -17,6 +17,34 @@ DIRIGEANT_PP_KEYS = [
 ]
 DIRIGEANT_PM_KEYS = ["siren", "siren_dirigeant", "denomination", "date_demission"]
 
+# Mapping the four qualités artisan to the RNE spellings
+QUALITES_ARTISAN = {
+    "artisan": "Artisan",
+    "artisan d'art": "Artisan d'art",
+    "maitre artisan": "Maître artisan",
+    "artisan maitre": "Maître artisan",
+    "titre maitre artisan": "Maître artisan",
+    "titre artisan maitre": "Maître artisan",
+    "maitre artisan d'art": "Maître artisan en métier d'art",
+    "artisan maitre d'art": "Maître artisan en métier d'art",
+    "maitre artisan metiers d'art": "Maître artisan en métier d'art",
+    "artisan maitre metiers d'art": "Maître artisan en métier d'art",
+    "titre maitre artisan metiers d'art": "Maître artisan en métier d'art",
+}
+# The person has no qualité so they are left out
+SANS_QUALITE_ARTISAN = {"", "sans qualification", "sans titre"}
+
+
+def clean_qualite_artisan(qualite_artisan: str | None) -> str | None:
+    """
+    Map the RNE spelling to the legal label of the qualité.
+    Unknown spellings are not altered,
+    """
+    normalized = _normalize_dirigeant_name(qualite_artisan)
+    if normalized in SANS_QUALITE_ARTISAN:
+        return None
+    return QUALITES_ARTISAN.get(normalized, qualite_artisan)
+
 
 def concatenate_roles(roles):
     return ", ".join(str(role) for role in roles if pd.notna(role))
@@ -62,6 +90,12 @@ def preprocess_dirigeant_pp(query):
     for column in ["nom", "prenoms", "nom_usage"]:
         pp_chunk[column] = pp_chunk[column].str.upper()
 
+    pp_chunk["qualite_artisan"] = pp_chunk["qualite_artisan"].map(clean_qualite_artisan)
+    # group_roles splits a dirigeant having the same role twice into several rows
+    # and the RNE may set the qualité on one of the pouvoirs only
+    pp_chunk["qualite_artisan"] = pp_chunk.groupby(DIRIGEANT_PP_KEYS, dropna=False)[
+        "qualite_artisan"
+    ].transform("first")
     pp_chunk["role_description"] = map_roles(pp_chunk["role"])
     return group_roles(pp_chunk, DIRIGEANT_PP_KEYS)
 
