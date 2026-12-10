@@ -47,6 +47,7 @@ DIRIGEANTS_PP = json.dumps(
             "date_mise_a_jour": "2026-01-01",
             "est_protege": 0,
             "date_demission": None,
+            "qualite_artisan": None,
         },
         {
             "siren": "123456789",
@@ -59,6 +60,7 @@ DIRIGEANTS_PP = json.dumps(
             "date_mise_a_jour": "2026-01-01",
             "est_protege": 0,
             "date_demission": None,
+            "qualite_artisan": None,
         },
     ]
 )
@@ -115,6 +117,7 @@ def dirigeant_pp(nom, prenoms, role_description, nom_usage=None, est_protege=0):
         "date_mise_a_jour": "2026-01-01",
         "est_protege": est_protege,
         "date_demission": None,
+        "qualite_artisan": None,
     }
 
 

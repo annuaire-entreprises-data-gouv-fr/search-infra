@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 import os
@@ -10,12 +11,14 @@ from data_pipelines_annuaire.config import (
     RNE_OBJECT_STORAGE_DATA_PATH,
     SIRENE_DATABASE_LOCATION,
 )
+from data_pipelines_annuaire.helpers.notification import Notification
 from data_pipelines_annuaire.helpers.object_storage import (
     ObjectStorageClient,
     ObjectStorageFile,
 )
 from data_pipelines_annuaire.helpers.sqlite_client import SqliteClient
 from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.dirigeants import (
+    QUALITES_ARTISAN,
     match_protected_dirigeants,
     preprocess_dirigeant_pm,
     preprocess_dirigeant_pp,
@@ -32,6 +35,7 @@ from data_pipelines_annuaire.workflows.data_pipelines.etl.sqlite.queries.dirigea
     get_chunk_dirig_pm_from_db_query,
     get_chunk_dirig_pp_from_db_query,
     get_dirigeant_pp_from_sirens_query,
+    get_unknown_qualites_artisan_query,
     update_est_protege_in_dirigeant_pp_query,
     update_est_protege_legacy_unite_legale_query,
     update_est_protege_unite_legale_query,
@@ -79,8 +83,26 @@ def create_dirig_pp_table():
         logger.info(f"Iter: {i}")
 
     del dir_pp_clean
+    unknown_qualites = sqlite_client_siren.execute(
+        get_unknown_qualites_artisan_query,
+        [json.dumps(list(set(QUALITES_ARTISAN.values())))],
+    ).fetchall()
     sqlite_client_siren.commit_and_close_conn()
     sqlite_client_dirig.commit_and_close_conn()
+
+    if unknown_qualites:
+        details = ", ".join(
+            f"{html.escape(qualite)} ({count})"
+            for qualite, count in unknown_qualites[:10]
+        )
+        message = (
+            f"⚠️ {len(unknown_qualites)} qualités artisan inconnues, "
+            f"affichées telles quelles : {details}"
+        )
+        logger.warning(message)
+        get_current_context()["ti"].xcom_push(
+            key=Notification.notification_xcom_key, value=message
+        )
 
 
 @task
