@@ -315,12 +315,12 @@ def map_rne_dirigeant_pp_to_ul(personne, pouvoir=None):
     dirigeant_pp_rne = personne.descriptionPersonne
     dirigeant_pp_ul = DirigeantsPP()
     dirigeant_pp_ul.date_de_naissance = dirigeant_pp_rne.dateDeNaissance
-    dirigeant_pp_ul.nom = dirigeant_pp_rne.nom
-    dirigeant_pp_ul.nom_usage = dirigeant_pp_rne.nomUsage
-    if isinstance(dirigeant_pp_rne.prenoms, list):
-        dirigeant_pp_ul.prenoms = " ".join(dirigeant_pp_rne.prenoms)
-    else:
-        dirigeant_pp_ul.prenoms = dirigeant_pp_rne.prenoms
+    # A prénom or nom with an empty strings should be set as null
+    dirigeant_pp_ul.nom = dirigeant_pp_rne.nom or None
+    dirigeant_pp_ul.nom_usage = dirigeant_pp_rne.nomUsage or None
+    dirigeant_pp_ul.prenoms = (
+        " ".join(prenom for prenom in dirigeant_pp_rne.prenoms or [] if prenom) or None
+    )
     dirigeant_pp_ul.genre = dirigeant_pp_rne.genre
     dirigeant_pp_ul.qualite_artisan = personne.qualiteArtisan
     if pouvoir is not None:
