@@ -4,6 +4,7 @@ from data_pipelines_annuaire.helpers.utils import normalize_nom_domaine
 from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.nom_domaine import (
     MAX_SIREN_PER_NOM_DOMAINE,
     clean_noms_de_domaine,
+    extract_noms_de_domaine,
 )
 
 
@@ -32,12 +33,35 @@ from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.nom_d
         ("éclatd'azur.fr", None),
         ("belami.f", None),
         ("belami.123", None),
+        ("belami.paris", "belami.paris"),
+        ("belami.рф", "belami.рф"),
+        ("linpi.fresvibrationsdephilippe", None),
+        ("belami.électricité", None),
         ("", None),
         (None, None),
     ],
 )
 def test_normalize_nom_domaine(value, expected):
     assert normalize_nom_domaine(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("https://www.belami.fr/maupassant guy", ["belami.fr"]),
+        ("belami.com belami.fr", ["belami.com", "belami.fr"]),
+        ("belami.com;belami.fr, belami.com", ["belami.com", "belami.fr"]),
+        ("belami.fr / bel-ami.com", ["belami.fr", "bel-ami.com"]),
+        ("belami.fr  et belami.com", ["belami.fr", "belami.com"]),
+        ("guy maupassant.fr", []),
+        ("belami.fr (en cours)", []),
+        ("propre&net.fr", []),
+        ("aucun", []),
+        (None, []),
+    ],
+)
+def test_extract_noms_de_domaine(value, expected):
+    assert extract_noms_de_domaine(value) == expected
 
 
 def test_clean_noms_de_domaine_keeps_every_rne_row():
@@ -52,6 +76,32 @@ def test_clean_noms_de_domaine_keeps_every_rne_row():
         ("123456789", "belami.fr", "belami.fr"),
         ("123456789", "aucun", None),
         ("987654321", "BELAMI.FR", "belami.fr"),
+    ]
+
+
+def test_clean_noms_de_domaine_splits_several_domains():
+    rows = [("123456789", "belami.com belami.fr"), ("123456789", "aucun")]
+    assert clean_noms_de_domaine(rows) == [
+        ("123456789", "belami.com belami.fr", "belami.com"),
+        ("123456789", "belami.com belami.fr", "belami.fr"),
+        ("123456789", "aucun", None),
+    ]
+
+
+def test_clean_noms_de_domaine_drops_platforms():
+    rows = [
+        ("123456789", "soniainpi.fr"),
+        ("123456789", "data.inpi.fr"),
+        ("123456789", "https://fr-fr.facebook.com/belami"),
+        ("123456789", "jeangmail.com"),
+        ("123456789", "belami.wixsite.com"),
+    ]
+    assert [nom for *_, nom in clean_noms_de_domaine(rows)] == [
+        None,
+        None,
+        None,
+        None,
+        "belami.wixsite.com",
     ]
 
 
