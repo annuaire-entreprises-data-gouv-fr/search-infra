@@ -6,6 +6,7 @@ import os
 import re
 from ast import literal_eval
 from datetime import UTC, date, datetime, timedelta
+from functools import cache
 from pathlib import Path
 from typing import Literal
 from unicodedata import category, normalize
@@ -767,6 +768,7 @@ def normalize_nom_domaine(value: str | None) -> str | None:
     - Rejette ce qui n'est pas un hostname valide : labels alphanumériques
       (accents compris) séparés par des points, tirets seulement à l'intérieur,
       extension d'au moins 2 lettres, 253 caractères au plus
+    - Rejette les extensions absentes de la liste de l'IANA
     """
     if not value:
         return None
@@ -782,4 +784,23 @@ def normalize_nom_domaine(value: str | None) -> str | None:
         rf"^(?:{label}\.)+[^\W\d_]{{2,63}}$", nom_domaine
     ):
         return None
+    # IANA writes the accented extensions in punycode. Like `XN--P1AI` for `рф`.
+    try:
+        extension = nom_domaine.rsplit(".", 1)[1].encode("idna").decode().upper()
+    except UnicodeError:
+        return None
+    if extension not in get_iana_extensions():
+        return None
     return nom_domaine
+
+
+@cache
+def get_iana_extensions() -> frozenset[str]:
+    """
+    Get every existing top-level domain from the official IANA list:
+    https://data.iana.org/TLD/tlds-alpha-by-domain.txt
+    """
+    with open(Path(__file__).parent / "labels" / "iana_tlds.txt") as file:
+        return frozenset(
+            line for line in file.read().splitlines() if not line.startswith("#")
+        )
