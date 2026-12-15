@@ -18,14 +18,15 @@ DIRIGEANT_PM_KEYS = ["siren", "siren_dirigeant", "denomination"]
 
 
 def concatenate_roles(roles):
-    return ", ".join(str(role) for role in roles if pd.notna(role))
+    return ", ".join(str(role) for role in roles if pd.notna(role)) or None
 
 
 def group_roles(df: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     """
     Aggregate the roles of each dirigeant into a single row. But if a dirigeant has
     multiple time the same role then each occurrence of that role goes to a separate row.
-    Those may be fraud and need to be shown as duplicates.
+    Those may be fraud or input errors in the RNE and we want to show them,
+    so only the duplicated role is repeated and the other roles appear once.
     Example of an extreme case :
         Roles of a dirigeant = 75, 30, 30, 40, 40, 40, 40
         Occurences (cumcount) = 0,  0,  1,  0,  1,  2,  3
@@ -42,6 +43,9 @@ def group_roles(df: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     ]
     df = df.sort_values(by=keys + ["role"])
     df["occurrence"] = df.groupby(keys + ["role"], dropna=False).cumcount()
+    # The RNE lists some dirigeants twice without any role
+    # Unlike other duplicated roles, we are ok to aggregate those
+    df.loc[df["role"].isna(), "occurrence"] = 0
     return (
         df.groupby(keys + ["occurrence"], dropna=False, sort=False)
         .agg(

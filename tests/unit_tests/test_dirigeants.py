@@ -68,3 +68,22 @@ def test_group_roles_keeps_missing_keys():
     result = group_roles(df, DIRIGEANT_PP_KEYS)
     assert len(result) == 2
     assert set(result["role"]) == {"40, 75", "40"}
+
+
+def test_group_roles_sets_null_role_when_missing():
+    df = pd.DataFrame([personne("GUY", "1850-08", None, None)])
+    result = group_roles(df, DIRIGEANT_PP_KEYS)
+    assert result["role"].tolist() == [None]
+    assert result["role_description"].tolist() == [None]
+
+
+def test_group_roles_keeps_one_row_without_role():
+    df = pd.DataFrame(
+        [
+            personne("GUY", "1850-08", None, None),
+            personne("GUY", "1850-08", None, None),
+            personne("GUY", "1850-08", "40", "Liquidateur"),
+        ]
+    )
+    result = group_roles(df, DIRIGEANT_PP_KEYS)
+    assert result["role"].tolist() == ["40"]
