@@ -415,8 +415,18 @@ def map_roles(codes):
 
 # Perosnnes physiques (dirigeants pp)
 def format_personnes_physiques(
-    list_personnes_physiques_sqlite, list_all_personnes=None
+    list_personnes_physiques_sqlite,
+    list_all_personnes=None,
+    est_diffusion_partielle=False,
 ):
+    """
+    Format the dirigeants PP of an unité légale and add their names to the flat list
+    `liste_dirigeants` indexed and used by the text search.
+    The name of protected dirigeants, and of all dirigeants PP of an unité légale
+    in diffusion partielle, is not indexed at all so no search can match on it.
+    Only dirigeants PP are concerned since the diffusion partielle protects personal
+    data. Dirigeants PM are still searchable (see `format_dirigeants_pm`).
+    """
     if list_all_personnes is None:
         list_all_personnes = []
     personnes_physiques = json.loads(list_personnes_physiques_sqlite)
@@ -446,9 +456,9 @@ def format_personnes_physiques(
             personne_physique_processed["est_protege"] = True
         personnes_physiques_processed.append(personne_physique_processed)
 
-        # The text search reads this flat list so a protected dirigeant left in it
-        # would still make the company match on their name
-        if est_protege:
+        # The text search reads this flat list so a protected or non-diffusé
+        # dirigeant left in it would still make the company match on their name
+        if est_protege or est_diffusion_partielle:
             continue
         if personne_physique["prenoms"] and personne_physique["nom"]:
             list_all_personnes.append(
@@ -482,11 +492,25 @@ def format_personnes_physiques(
             personnes_physiques_processed
         )
 
+    # Protégés and non-diffusés dirigeants are masked after the deduplication logic
+    # so distinct anonymised dirigeants are not merged into one
+    for personne_physique_processed in personnes_physiques_processed:
+        if est_diffusion_partielle or personne_physique_processed.get("est_protege"):
+            for field in ("nom", "prenoms", "date_de_naissance", "nationalite"):
+                personne_physique_processed[field] = None
+
     return personnes_physiques_processed, list(set(list_all_personnes))
 
 
 # Dirigeants PM
 def format_dirigeants_pm(list_dirigeants_pm_sqlite, list_all_dirigeants=None):
+    """
+    Format the PM dirigeants of an unité légale and add their denomination to the
+    flat list `liste_dirigeants` indexed and used by the text search.
+    Dirigeants PM are always added, even for an unité légale in diffusion partielle.
+    The diffusion partielle only protects personal data, so only dirigeants PP
+    are removed from the search (see `format_personnes_physiques`).
+    """
     if list_all_dirigeants is None:
         list_all_dirigeants = []
     dirigeants_pm = json.loads(list_dirigeants_pm_sqlite)
