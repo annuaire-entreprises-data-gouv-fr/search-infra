@@ -16,7 +16,7 @@ dependencies = [
     "pydantic==2.14.4",
     "pyproj==3.8.0",
     "redis==8.2.0",
-    "pyarrow==26.0.0",
+    "pyarrow==26.0.1",
 ]
 
 [dependency-groups]
