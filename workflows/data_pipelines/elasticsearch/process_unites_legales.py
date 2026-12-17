@@ -97,12 +97,18 @@ def process_unites_legales(chunk_unites_legales_sqlite):
         )
 
         # Dirigeants
+        # List used by API Recherche to search dirigeants names
+        # Dirigeants PP are not included for an unité légale in diffusion partielle
+        # while dirigeants PM always are since they are not personal data
         unite_legale_processed["liste_dirigeants"] = []
         (
             unite_legale_processed["dirigeants_pp"],
             unite_legale_processed["liste_dirigeants"],
         ) = format_personnes_physiques(
-            unite_legale["dirigeants_pp"], unite_legale_processed["liste_dirigeants"]
+            list_personnes_physiques_sqlite=unite_legale["dirigeants_pp"],
+            list_all_personnes=unite_legale_processed["liste_dirigeants"],
+            est_diffusion_partielle=unite_legale["statut_diffusion_unite_legale"]
+            == "P",
         )
 
         (
