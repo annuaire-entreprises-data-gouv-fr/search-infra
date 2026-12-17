@@ -6,6 +6,7 @@ from slugify import slugify
 from data_pipelines_annuaire.helpers.utils import (
     get_empty_string_if_none,
     load_file,
+    normalize_string,
     sqlite_str_to_bool,
     str_to_bool,
     str_to_list,
@@ -407,6 +408,14 @@ def map_roles(codes):
     return [mapping_role_dirigeants.get(str(code), None) for code in codes]
 
 
+def dirigeant_sort_key(*values: str | None) -> list[tuple[bool, str]]:
+    """
+    Sort dirigeants regardless of accents and case so ÉMILE comes before ZOLA.
+    Missing values come last.
+    """
+    return [(value is None, normalize_string(value) or "") for value in values]
+
+
 # Perosnnes physiques (dirigeants pp)
 def format_personnes_physiques(
     list_personnes_physiques_sqlite,
@@ -475,6 +484,16 @@ def format_personnes_physiques(
             for field in ("nom", "prenoms", "date_de_naissance", "nationalite"):
                 personne_physique_processed[field] = None
 
+    # Sorted after masking so the position of a masked dirigeant
+    # does not reveal the first letters of their name
+    personnes_physiques_processed.sort(
+        key=lambda personne: dirigeant_sort_key(
+            personne["nom"],
+            personne["prenoms"],
+            personne["date_de_naissance"],
+            personne["role"],
+        )
+    )
     return personnes_physiques_processed, list(set(list_all_personnes))
 
 
@@ -508,6 +527,11 @@ def format_dirigeants_pm(list_dirigeants_pm_sqlite, list_all_dirigeants=None):
             }
         )
 
+    dirigeants_pm_processed.sort(
+        key=lambda dirigeant: dirigeant_sort_key(
+            dirigeant["siren"], dirigeant["denomination"], dirigeant["role"]
+        )
+    )
     return dirigeants_pm_processed, list(set(list_all_dirigeants))
 
 
