@@ -1,8 +1,8 @@
-import pandas as pd
+import sqlite3
 
 from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.dirigeants import (
-    DIRIGEANT_PP_KEYS,
-    group_roles,
+    preprocess_dirigeant_pm,
+    preprocess_dirigeant_pp,
 )
 from data_pipelines_annuaire.workflows.data_pipelines.rne.database.map_rne import (
     map_rne_dirigeant_pp_to_ul,
@@ -34,84 +34,36 @@ def test_map_dirigeant_pp_joins_prenoms():
     assert map_rne_dirigeant_pp_to_ul(entrepreneur).prenoms == "Henri René"
 
 
-def personne(prenoms, date_de_naissance, role, role_description):
-    return {
-        "siren": "123456789",
-        "nom": "DE MAUPASSANT",
-        "prenoms": prenoms,
-        "nom_usage": None,
-        "date_de_naissance": date_de_naissance,
-        "nationalite": None,
-        "date_mise_a_jour": "1893-07-06",
-        "role": role,
-        "role_description": role_description,
-    }
-
-
-def roles_by_personne(df):
-    return sorted(zip(df["prenoms"], df["role_description"]))
-
-
-def test_group_roles_aggregates_distinct_roles():
-    df = pd.DataFrame(
-        [
-            personne("GUSTAVE", "1821-12", "75", "Associé"),
-            personne("GUY", "1850-08", "75", "Associé indéfiniment responsable"),
-            personne("GUY", "1850-08", "40", "Liquidateur"),
-        ]
+def test_preprocess_dirigeant_pp_keeps_one_row_per_role():
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE dirigeant_pp (siren, nom, prenoms, nom_usage, role)")
+    conn.executemany(
+        "INSERT INTO dirigeant_pp VALUES ('123456789', 'de Maupassant', 'Guy', NULL, ?)",
+        [("40",), ("75",), ("40",), (None,)],
     )
-    result = group_roles(df, DIRIGEANT_PP_KEYS)
-    assert roles_by_personne(result) == [
-        ("GUSTAVE", "Associé"),
-        ("GUY", "Liquidateur, Associé indéfiniment responsable"),
-    ]
-    assert sorted(result["role"]) == ["40, 75", "75"]
-
-
-def test_group_roles_splits_duplicated_role():
-    df = pd.DataFrame(
-        [
-            personne("GUY", "1850-08", "40", "Liquidateur"),
-            personne("GUY", "1850-08", "75", "Associé indéfiniment responsable"),
-            personne("GUY", "1850-08", "40", "Liquidateur"),
-            personne("GUY", "1850-08", "40", "Liquidateur"),
-        ]
-    )
-    result = group_roles(df, DIRIGEANT_PP_KEYS)
-    assert roles_by_personne(result) == [
-        ("GUY", "Liquidateur"),
-        ("GUY", "Liquidateur"),
-        ("GUY", "Liquidateur, Associé indéfiniment responsable"),
+    result = preprocess_dirigeant_pp(conn.execute("SELECT * FROM dirigeant_pp"))
+    assert result["nom"].tolist() == ["DE MAUPASSANT"] * 4
+    assert result["role_description"].tolist() == [
+        "Liquidateur",
+        "Associé indéfiniment responsable",
+        "Liquidateur",
+        None,
     ]
 
 
-def test_group_roles_keeps_missing_keys():
-    df = pd.DataFrame(
-        [
-            personne("GUY", None, "40", "Liquidateur"),
-            personne("GUY", None, "75", "Associé indéfiniment responsable"),
-            personne("GUY", "1850-08", "40", "Liquidateur"),
-        ]
+def test_preprocess_dirigeant_pm_keeps_one_row_per_role():
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE dirigeant_pm (siren, siren_dirigeant, denomination, role)"
     )
-    result = group_roles(df, DIRIGEANT_PP_KEYS)
-    assert len(result) == 2
-    assert set(result["role"]) == {"40, 75", "40"}
-
-
-def test_group_roles_sets_null_role_when_missing():
-    df = pd.DataFrame([personne("GUY", "1850-08", None, None)])
-    result = group_roles(df, DIRIGEANT_PP_KEYS)
-    assert result["role"].tolist() == [None]
-    assert result["role_description"].tolist() == [None]
-
-
-def test_group_roles_keeps_one_row_without_role():
-    df = pd.DataFrame(
-        [
-            personne("GUY", "1850-08", None, None),
-            personne("GUY", "1850-08", None, None),
-            personne("GUY", "1850-08", "40", "Liquidateur"),
-        ]
+    conn.executemany(
+        "INSERT INTO dirigeant_pm VALUES ('123456789', '987654321', 'Bel Ami', ?)",
+        [("73",), ("71",), ("73",)],
     )
-    result = group_roles(df, DIRIGEANT_PP_KEYS)
-    assert result["role"].tolist() == ["40"]
+    result = preprocess_dirigeant_pm(conn.execute("SELECT * FROM dirigeant_pm"))
+    assert result["denomination"].tolist() == ["BEL AMI"] * 3
+    assert result["role_description"].tolist() == [
+        "Président de SAS",
+        "Commissaire aux comptes titulaire",
+        "Président de SAS",
+    ]
