@@ -55,13 +55,14 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
                     'nationalite', nationalite,
                     'role_description', role_description,
                     'est_protege', est_protege,
-                    'date_demission', date_demission
+                    'date_demission', date_demission,
+                    'qualite_artisan', qualite_artisan
                     )
                 ) FROM
                 (
                     SELECT siren, date_mise_a_jour, date_de_naissance, nom,
                     nom_usage, prenoms, nationalite, role_description,
-                    est_protege, date_demission
+                    est_protege, date_demission, qualite_artisan
                     FROM dirigeant_pp
                     WHERE siren = unite_legale.siren
                 )
