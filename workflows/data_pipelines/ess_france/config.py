@@ -11,8 +11,8 @@ ESS_CONFIG = DataSourceConfig(
     file_name="ess",
     files_to_download={
         "ess": {
-            "url": f"{DATA_GOUV_BASE_URL}57bc99ca-0432-4b46-8fcc-e76a35c9efaf",
-            "resource_id": "57bc99ca-0432-4b46-8fcc-e76a35c9efaf",
+            "url": f"{DATA_GOUV_BASE_URL}d8e60ca8-354c-4571-a8d9-15170b77cded",
+            "resource_id": "d8e60ca8-354c-4571-a8d9-15170b77cded",
             "destination": f"{DataSourceConfig.base_tmp_folder}/ess/ess-download.csv",
         },
     },
