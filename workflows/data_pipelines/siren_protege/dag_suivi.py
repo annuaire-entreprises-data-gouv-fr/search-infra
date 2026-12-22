@@ -28,8 +28,13 @@ def suivi_siren_protege():
     def notify_missing_fields():
         return suivi.notify_missing_fields()
 
+    @task
+    def notify_unmatched_dirigeants():
+        return suivi.notify_unmatched_dirigeants()
+
     notify_names_not_verified()
     notify_missing_fields()
+    notify_unmatched_dirigeants()
 
 
 suivi_siren_protege()

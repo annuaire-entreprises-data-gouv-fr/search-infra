@@ -1,12 +1,17 @@
 import logging
+import tempfile
 from datetime import UTC, datetime, timedelta
 
+import pandas as pd
 from airflow.sdk import get_current_context
 
 from data_pipelines_annuaire.config import TCHAP_BOT_SUPPORT_ROOM_ID
 from data_pipelines_annuaire.helpers import Notification, tchap
+from data_pipelines_annuaire.helpers.object_storage import ObjectStorageFile
 from data_pipelines_annuaire.workflows.data_pipelines.siren_protege.config import (
     GRIST_COLUMN_NAMES,
+    SIREN_PROTEGE_CONFIG,
+    UNMATCHED_FILE_NAME,
 )
 from data_pipelines_annuaire.workflows.data_pipelines.siren_protege.demarche_numerique import (
     DemarcheNumeriqueProcessor,
@@ -15,6 +20,7 @@ from data_pipelines_annuaire.workflows.data_pipelines.siren_protege.demarche_num
 logger = logging.getLogger(__name__)
 
 NAMES_CONFIRMATION_DELAY_DAYS = 4
+UNMATCHED_MAX_AGE_DAYS = 60
 NON_LEGACY_OPTIONAL_COLUMNS = {"motif", "prenoms", "date_de_naissance"}
 NON_LEGACY_REQUIRED_COLUMNS = [
     column for column in GRIST_COLUMN_NAMES if column not in NON_LEGACY_OPTIONAL_COLUMNS
@@ -108,6 +114,66 @@ def notify_missing_fields() -> None:
     message = (
         f"<p>{Notification.Status.WARNING.value} {header}</p>"
         f"<p>{len(items)} ligne(s) de Grist avec des champs obligatoires manquants :</p>"
+        f"<ul>{''.join(items)}</ul>"
+    )
+    tchap.send_message(message, room_id=TCHAP_BOT_SUPPORT_ROOM_ID)
+
+
+def notify_unmatched_dirigeants() -> None:
+    """
+    Send a notification on the support Tchap channel listing the protected
+    dirigeants matching no dirigeant in the RNE even if an instructeur verified
+    their names.
+    Their data is still visible on the Annuaire so the Grist row has to be fixed.
+    Only the requests accepted less than N days ago are reported.
+    Legacy rows are ignored.
+    """
+    with tempfile.TemporaryDirectory() as tmp_folder:
+        unmatched_file = ObjectStorageFile(
+            f"{SIREN_PROTEGE_CONFIG.object_storage_path}/latest/{UNMATCHED_FILE_NAME}"
+        ).download_to(tmp_folder)
+        df = pd.read_csv(unmatched_file.path, dtype=str, keep_default_na=False)
+    age_limit = (
+        datetime.now(tz=UTC).date() - timedelta(days=UNMATCHED_MAX_AGE_DAYS)
+    ).isoformat()
+    unmatched = df[
+        (df["legacy"].str.strip().str.lower() == "false")
+        & (df["ortographe_verifiee"].str.strip().str.lower() == "true")
+        & (df["date_validation_demande"].str.strip() > age_limit)
+    ].sort_values("date_validation_demande")
+    logger.info(
+        f"{len(unmatched)} verified dirigeants accepted less than "
+        f"{UNMATCHED_MAX_AGE_DAYS} days ago match no dirigeant in the RNE."
+    )
+    header = f"airflow : {get_current_context()['dag'].dag_id}"
+    if unmatched.empty:
+        tchap.send_message(
+            f"<p>{Notification.Status.SUCCESS.value} {header}</p>"
+            f"<p>Tous les dirigeants protégés vérifiés, dont la demande a été "
+            f"validée il y a moins de {UNMATCHED_MAX_AGE_DAYS} jours, correspondent "
+            f"à un dirigeant du RNE.</p>",
+            "notice",
+            room_id=TCHAP_BOT_SUPPORT_ROOM_ID,
+        )
+        return
+    processor = DemarcheNumeriqueProcessor()
+    items = []
+    for _, row in unmatched.iterrows():
+        labels = [f"siren {row['siren'].strip()}"]
+        number = row["numero_dossier"].strip()
+        if number.isdigit():
+            labels.append(processor.dossier_link(int(number)))
+        items.append(
+            f"<li>{', '.join(labels)} "
+            f"(validé le {row['date_validation_demande'].strip()})</li>"
+        )
+    message = (
+        f"<p>{Notification.Status.WARNING.value} {header}</p>"
+        f"<p>{len(unmatched)} dirigeant(s) protégé(s) dont la demande a été validée il y "
+        f"a moins de {UNMATCHED_MAX_AGE_DAYS} jours et l'orthographe est vérifiée, "
+        f"mais qui ne correspondent à aucun dirigeant connu du RNE. Leurs données ne sont "
+        f"pas masquées, le nom, le premier prénom ou la date de naissance sont à "
+        f"corriger dans Grist :</p>"
         f"<ul>{''.join(items)}</ul>"
     )
     tchap.send_message(message, room_id=TCHAP_BOT_SUPPORT_ROOM_ID)
