@@ -49,40 +49,53 @@ def test_preprocess_dirigeant_pp_keeps_one_row_per_role():
     conn = sqlite3.connect(":memory:")
     conn.execute(
         "CREATE TABLE dirigeant_pp "
-        "(siren, nom, prenoms, nom_usage, role, qualite_artisan)"
+        "(siren, nom, prenoms, nom_usage, role, autre_role, qualite_artisan)"
     )
     conn.executemany(
         "INSERT INTO dirigeant_pp "
-        "VALUES ('123456789', 'de Maupassant', 'Guy', NULL, ?, ?)",
-        [("40", "MAITRE ARTISAN"), ("75", None), ("40", None), (None, None)],
+        "VALUES ('123456789', 'de Maupassant', 'Guy', NULL, ?, ?, ?)",
+        [
+            ("40", None, "MAITRE ARTISAN"),
+            ("75", None, None),
+            ("40", None, None),
+            (None, None, None),
+            ("99", "Censeur", None),
+            ("99", None, None),
+        ],
     )
     result = preprocess_dirigeant_pp(conn.execute("SELECT * FROM dirigeant_pp"))
-    assert result["nom"].tolist() == ["DE MAUPASSANT"] * 4
+    assert result["nom"].tolist() == ["DE MAUPASSANT"] * 6
     assert result["role_description"].tolist() == [
         "Liquidateur",
         "Associé indéfiniment responsable",
         "Liquidateur",
         None,
+        "Censeur",
+        "Autre",
     ]
-    assert result["qualite_artisan"].tolist() == ["Maître artisan", None, None, None]
+    assert "autre_role" not in result
+    assert result["qualite_artisan"].tolist() == ["Maître artisan"] + [None] * 5
 
 
 def test_preprocess_dirigeant_pm_keeps_one_row_per_role():
     conn = sqlite3.connect(":memory:")
     conn.execute(
-        "CREATE TABLE dirigeant_pm (siren, siren_dirigeant, denomination, role)"
+        "CREATE TABLE dirigeant_pm "
+        "(siren, siren_dirigeant, denomination, role, autre_role)"
     )
     conn.executemany(
-        "INSERT INTO dirigeant_pm VALUES ('123456789', '987654321', 'Bel Ami', ?)",
-        [("73",), ("71",), ("73",)],
+        "INSERT INTO dirigeant_pm VALUES ('123456789', '987654321', 'Bel Ami', ?, ?)",
+        [("73", None), ("71", None), ("73", None), ("99", "Censeur")],
     )
     result = preprocess_dirigeant_pm(conn.execute("SELECT * FROM dirigeant_pm"))
-    assert result["denomination"].tolist() == ["BEL AMI"] * 3
+    assert result["denomination"].tolist() == ["BEL AMI"] * 4
     assert result["role_description"].tolist() == [
         "Président de SAS",
         "Commissaire aux comptes titulaire",
         "Président de SAS",
+        "Censeur",
     ]
+    assert "autre_role" not in result
 
 
 def personne(prenoms, date_de_naissance, role, role_description, date_demission=None):

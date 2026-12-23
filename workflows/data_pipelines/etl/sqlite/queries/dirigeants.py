@@ -35,11 +35,17 @@ DATE_DEMISSION = """
     CASE WHEN mention_demission = 1 THEN date_mention_demission END AS date_demission
 """
 
+# The RNE also fills autre_role for other roles, mostly with "Autre"
+# so we only read it when the role is 99 (Autre)
+AUTRE_ROLE = """
+    CASE WHEN role = '99' THEN NULLIF(TRIM(autre_role), '') END AS autre_role
+"""
+
 
 def get_chunk_dirig_pm_from_db_query(chunk_size, iterator):
     query = f"""
         SELECT siren, date_mise_a_jour, denomination,
-        siren_dirigeant, role, forme_juridique, {DATE_DEMISSION}
+        siren_dirigeant, role, {AUTRE_ROLE}, forme_juridique, {DATE_DEMISSION}
         FROM dirigeant_pm
         WHERE siren IN
         (
@@ -54,7 +60,7 @@ def get_chunk_dirig_pm_from_db_query(chunk_size, iterator):
 
 def get_chunk_dirig_pp_from_db_query(chunk_size, iterator):
     query = f"""
-        SELECT siren, date_mise_a_jour, date_de_naissance, role,
+        SELECT siren, date_mise_a_jour, date_de_naissance, role, {AUTRE_ROLE},
         nom, nom_usage, prenoms, nationalite, qualite_artisan, {DATE_DEMISSION}
         FROM dirigeant_pp
         WHERE siren IN
