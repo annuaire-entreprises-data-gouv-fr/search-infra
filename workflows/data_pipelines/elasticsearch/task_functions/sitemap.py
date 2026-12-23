@@ -75,12 +75,7 @@ def create_sitemap():
                     code_localisation = ul["code_commune"]
                 if not code_localisation and ul["code_pays_etranger"]:
                     code_localisation = ul["code_pays_etranger"]
-                if not code_localisation or (
-                    est_protege_legacy
-                    and not is_personne_morale_insee(
-                        ul["nature_juridique_unite_legale"]
-                    )
-                ):
+                if not code_localisation:
                     code_localisation = ""
                 # Clean the field to avoid corrupted sitemap csv entries
                 code_localisation = code_localisation.replace(",", "").replace("'", "")
