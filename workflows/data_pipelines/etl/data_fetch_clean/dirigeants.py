@@ -10,6 +10,10 @@ def preprocess_dirigeant_pp(query):
     cols = [column[0] for column in query.description]
     pp_chunk = pd.DataFrame.from_records(data=query.fetchall(), columns=cols)
 
+    # We deliberately keep duplicates and one row per role, same as on data.inpi.fr
+    # Duplicated roles can be a sign of fraud so we don't want to hide them.
+    # And merging rows means guessing who is the same person and which information we should keep and remove.
+
     for column in ["nom", "prenoms", "nom_usage"]:
         pp_chunk[column] = pp_chunk[column].str.upper()
 
@@ -20,6 +24,11 @@ def preprocess_dirigeant_pp(query):
 def preprocess_dirigeant_pm(query):
     cols = [column[0] for column in query.description]
     dirig_chunk = pd.DataFrame.from_records(data=query.fetchall(), columns=cols)
+
+    # We deliberately keep duplicates and one row per role, same as on data.inpi.fr
+    # Duplicated roles can be a sign of fraud so we don't want to hide them.
+    # Foreign companies often have no Siren so merging rows by Siren may turn distinct dirigeants into one.
+    # # And merging rows means guessing who is the same person and which information we should keep and remove.
 
     dirig_chunk["denomination"] = dirig_chunk["denomination"].str.upper()
 
