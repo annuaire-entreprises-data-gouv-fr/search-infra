@@ -7,6 +7,7 @@ select_sitemap_fields_query = """SELECT
         ul.siren,
         ul.etat_administratif_unite_legale,
         ul.nature_juridique_unite_legale,
+        ul.est_personne_morale_insee,
         st.code_postal,
         st.commune as code_commune,
         st.code_pays_etranger,
