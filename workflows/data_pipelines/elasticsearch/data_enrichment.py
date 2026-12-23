@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 sections_NAF = load_file("sections_codes_naf.json")
 mapping_dep_to_reg = load_file("dep_to_reg.json")
-mapping_role_dirigeants = load_file("roles_dirigeants.json")
 mapping_commune_to_epci = load_file("epci.json")
 administration_nature_juridique = set(
     load_file("administration_natures_juridiques.json")
@@ -399,13 +398,6 @@ def format_coordonnees(longitude, latitude):
         None if (longitude is None) or (latitude is None) else f"{latitude},{longitude}"
     )
     return coordonnees
-
-
-# Role dirigeant
-def map_roles(codes):
-    if codes is None:
-        return None
-    return [mapping_role_dirigeants.get(str(code), None) for code in codes]
 
 
 def dirigeant_sort_key(*values: str | None) -> list[tuple[bool, str]]:

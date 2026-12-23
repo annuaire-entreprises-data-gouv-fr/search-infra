@@ -1,9 +1,8 @@
 import pandas as pd
 
-from data_pipelines_annuaire.helpers.utils import normalize_string
-from data_pipelines_annuaire.workflows.data_pipelines.elasticsearch.data_enrichment import (
-    map_roles,
-)
+from data_pipelines_annuaire.helpers.utils import load_file, normalize_string
+
+mapping_role_dirigeants = load_file("roles_dirigeants.json")
 
 # Mapping the four qualités artisan to the RNE spellings
 # Only a personne physique can have a qualité artisan
@@ -36,6 +35,19 @@ def clean_qualite_artisan(qualite_artisan: str | None) -> str | None:
     return QUALITES_ARTISAN.get(normalized, qualite_artisan)
 
 
+def map_roles(codes, autres_roles):
+    """
+    Label of each role code, or its autre_role when there is one.
+    The code 99 only means "Autre" so the RNE gives the actual role in autre_role.
+    """
+    return [
+        autre_role
+        if isinstance(autre_role, str)
+        else mapping_role_dirigeants.get(str(code))
+        for code, autre_role in zip(codes, autres_roles, strict=True)
+    ]
+
+
 def preprocess_dirigeant_pp(query):
     cols = [column[0] for column in query.description]
     pp_chunk = pd.DataFrame.from_records(data=query.fetchall(), columns=cols)
@@ -48,7 +60,9 @@ def preprocess_dirigeant_pp(query):
         pp_chunk[column] = pp_chunk[column].str.upper()
 
     pp_chunk["qualite_artisan"] = pp_chunk["qualite_artisan"].map(clean_qualite_artisan)
-    pp_chunk["role_description"] = map_roles(pp_chunk["role"])
+    pp_chunk["role_description"] = map_roles(
+        pp_chunk["role"], pp_chunk.pop("autre_role")
+    )
     return pp_chunk
 
 
@@ -63,7 +77,9 @@ def preprocess_dirigeant_pm(query):
 
     dirig_chunk["denomination"] = dirig_chunk["denomination"].str.upper()
 
-    dirig_chunk["role_description"] = map_roles(dirig_chunk["role"])
+    dirig_chunk["role_description"] = map_roles(
+        dirig_chunk["role"], dirig_chunk.pop("autre_role")
+    )
     return dirig_chunk
 
 
