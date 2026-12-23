@@ -77,9 +77,19 @@ Les messages Tchap ne contiennent que le numéro de chaque dossier, un lien vers
 ## Suivi hebdomadaire
 
 Le DAG `suivi_siren_protege` (`dag_suivi.py`, logique dans `suivi.py`) tourne tous les lundis à 10h heure de Paris en production. Sur les autres environnements, il ne se lance qu'à la main.
-Il lit la table Grist et envoie sur le canal Tchap de support un message d'avertissement avec les dossiers dont l'ortographe des dirigeants n'a toujours pas été vérifiée (`ortographe_verifiee = false`) 4 jours ou plus après leur ajout. Après l'archivage du dossier, c'est dans Grist que l'instructeur confirme que les nom et prénoms correspondent à ceux de l'Annuaire / RNE. Un dossier sera donc signalé chaque lundi tant que la colonne n'est pas passée à `true`. Les lignes legacy ne sont pas concernées.
+Il lit la table Grist et envoie sur le canal Tchap de support des messages de signalements :
 
-Il vérifie aussi que les lignes de Grist sont complètes. Une ligne n'est vérifiée que si `siren` est renseigné. Pour une ligne non legacy, toutes les colonnes sont obligatoires sauf `motif`, `prenoms` et `date_de_naissance`. Pour une ligne legacy, seuls `siren`, `date_ajout` et `legacy` le sont. Chaque ligne incomplète est signalée avec son numéro de ligne dans Grist, son siren, le lien vers son dossier s'il y en a un, et la liste des colonnes vides.
+1. Signalement des dossiers dont l'ortographe des dirigeants n'a toujours pas été vérifiée 4 jours ou plus après leur ajout
+
+Après l'archivage du dossier, c'est dans Grist que l'instructeur confirme que les nom et prénoms correspondent à ceux du RNE. Un dossier sera donc signalé comme non vérifié chaque lundi tant que la colonne `ortographe_verifiee` n'est pas passée à `true`. Les lignes legacy ne sont pas concernées.
+
+2. Signalement des lignes du Grist incomplètes
+
+Une ligne n'est vérifiée que si `siren` est renseigné. Pour une ligne non legacy, toutes les colonnes sont obligatoires sauf `motif`, `prenoms` et `date_de_naissance`. Pour une ligne legacy, seuls `siren`, `date_ajout` et `legacy` le sont. Chaque ligne incomplète est signalée avec son numéro de ligne dans Grist, son siren, le lien vers son dossier s'il y en a un, et la liste des colonnes vides.
+
+3. Signalement des lignes du Grist qui ne matchent aucun dirigeant connu
+
+Identifie les demandes validées il y a moins de 60 jours et dont l'orthographe est vérifiée, mais qui ne correspondent à aucun dirigeant du RNE. Leurs données ne sont donc pas masquées sur l'Annuaire. Il faut corriger le nom, le premier prénom ou la date de naissance dans Grist. Les lignes legacy ne sont pas concernées. L'identification des entrées du Grist sans match est faite par le DAG d'ETL. À chaque exécution, les lignes sans correspondance sont écrites dans le fichier privé `siren_protege/latest/unmatched_dirigeants.csv`. Une correction dans Grist n'est donc prise en compte qu'après l'exécution suivante de ce DAG.
 
 ## Nettoyage du motif
 

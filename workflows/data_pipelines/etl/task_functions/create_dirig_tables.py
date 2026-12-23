@@ -11,6 +11,7 @@ from data_pipelines_annuaire.config import (
     SIRENE_DATABASE_LOCATION,
 )
 from data_pipelines_annuaire.helpers.object_storage import (
+    File,
     ObjectStorageClient,
     ObjectStorageFile,
 )
@@ -38,6 +39,7 @@ from data_pipelines_annuaire.workflows.data_pipelines.etl.sqlite.queries.dirigea
 )
 from data_pipelines_annuaire.workflows.data_pipelines.siren_protege.config import (
     SIREN_PROTEGE_CONFIG,
+    UNMATCHED_FILE_NAME,
 )
 
 logger = logging.getLogger(__name__)
@@ -122,24 +124,23 @@ def add_protege_flags():
     and their unités légales with est_protege.
     Flag the SIREN of the legacy rows with est_protege_legacy on unite_legale even
     if no dirigeant matches, since the legacy protection also covers the address.
+    Save the rows matching no dirigeant to Object Storage so the weekly
+    suivi_siren_protege DAG can notify about them.
     """
+    data_folder = os.path.dirname(SIRENE_DATABASE_LOCATION)
     protected_file = ObjectStorageFile(
         f"{SIREN_PROTEGE_CONFIG.object_storage_path}/latest/"
         f"{SIREN_PROTEGE_CONFIG.file_name}.csv"
-    ).download_to(os.path.dirname(SIRENE_DATABASE_LOCATION))
+    ).download_to(data_folder)
     protected_list = pd.read_csv(
         protected_file.path,
         dtype=str,
         # Avoid a potential "NAN", "NA" or "NULL" name to be read as a missing value
         keep_default_na=False,
-        usecols=["siren", "nom", "prenoms", "date_de_naissance", "legacy"],
     )
     logger.info(f"{len(protected_list)} rows in the protected list")
 
     with SqliteClient(SIRENE_DATABASE_LOCATION) as sqlite_client:
-        sqlite_client.execute(add_boolean_column_query("dirigeant_pp", "est_protege"))
-        for column in ("est_protege", "est_protege_legacy"):
-            sqlite_client.execute(add_boolean_column_query("unite_legale", column))
         dirigeants = pd.read_sql(
             get_dirigeant_pp_from_sirens_query,
             sqlite_client.db_conn,
@@ -148,6 +149,25 @@ def add_protege_flags():
         protected_dirigeants, unmatched = match_protected_dirigeants(
             dirigeants, protected_list
         )
+        # Uploaded before adding the columns since SQLite does not roll them back
+        # so the task can be retried if the upload fails
+        unmatched.to_csv(os.path.join(data_folder, UNMATCHED_FILE_NAME), index=False)
+        ObjectStorageClient().send_files(
+            [
+                File(
+                    source_path=data_folder,
+                    source_name=UNMATCHED_FILE_NAME,
+                    dest_path=f"{SIREN_PROTEGE_CONFIG.object_storage_path}/latest/",
+                    dest_name=UNMATCHED_FILE_NAME,
+                    content_type="text/csv",
+                )
+            ],
+            is_public=False,
+        )
+
+        sqlite_client.execute(add_boolean_column_query("dirigeant_pp", "est_protege"))
+        for column in ("est_protege", "est_protege_legacy"):
+            sqlite_client.execute(add_boolean_column_query("unite_legale", column))
         sqlite_client.execute(
             update_est_protege_in_dirigeant_pp_query,
             [json.dumps(protected_dirigeants["rowid"].tolist())],
