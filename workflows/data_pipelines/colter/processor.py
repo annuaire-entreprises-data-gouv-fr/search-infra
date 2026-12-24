@@ -153,14 +153,16 @@ class ColterProcessor(DataProcessor):
         del df_deps
 
         ### EPCI ###
+        # One row per commune with the EPCI it belongs to
+        df_epci_communes = pd.read_excel(
+            self.config.files_to_download["colter_epci_communes"]["destination"],
+            dtype="string",
+            engine="openpyxl",
+            usecols=["siren", "insee", "siren_membre"],
+        )
         df_epci = (
-            pd.read_excel(
-                self.config.files_to_download["colter_epci"]["destination"],
-                dtype="string",
-                engine="openpyxl",
-                usecols=["siren_epci"],
-            )
-            .rename(columns={"siren_epci": "siren"})
+            df_epci_communes[["siren"]]
+            .drop_duplicates()
             .assign(
                 colter_code_insee=np.nan,
                 colter_niveau="EPCI",
@@ -174,15 +176,15 @@ class ColterProcessor(DataProcessor):
         del df_epci
 
         ### COMMUNES ###
+        df_communes_isolees = pd.read_excel(
+            self.config.files_to_download["colter_communes_isolees"]["destination"],
+            dtype="string",
+            engine="openpyxl",
+            usecols=["insee", "siren_membre"],
+        )
         df_communes = (
-            pd.read_csv(
-                self.config.files_to_download["colter_communes"]["destination"],
-                dtype="string",
-                sep=";",
-                usecols=["siren", "insee"],
-                encoding=self.config.files_to_download["colter_communes"].get(
-                    "encoding", "utf-8"
-                ),
+            pd.concat(
+                [df_epci_communes[["insee", "siren_membre"]], df_communes_isolees]
             )
             .rename(
                 columns={
@@ -202,7 +204,7 @@ class ColterProcessor(DataProcessor):
         )
 
         df_colter = pd.concat([df_colter, df_communes]).reset_index(drop=True)
-        del df_communes
+        del df_communes, df_communes_isolees, df_epci_communes
 
         # Clean siren column and remove invalid rows
         df_colter = clean_sirent_column(df_colter, column_type="siren")
