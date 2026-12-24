@@ -60,6 +60,9 @@ from data_pipelines_annuaire.workflows.data_pipelines.egapro.config import EGAPR
 from data_pipelines_annuaire.workflows.data_pipelines.ess_france.config import (
     ESS_CONFIG,
 )
+from data_pipelines_annuaire.workflows.data_pipelines.etl.task_functions.create_code_aprm_table import (
+    create_code_aprm_table,
+)
 from data_pipelines_annuaire.workflows.data_pipelines.etl.task_functions.create_dirig_tables import (
     add_protege_flags,
     create_dirig_pm_table,
@@ -321,6 +324,7 @@ def database_constructor():
         >> create_dirig_pm_table()
         >> copy_immatriculation_table()
         >> create_nom_domaine_table()
+        >> create_code_aprm_table()
         # Runs after RNE since RNE tasks do update unité légale
         >> enrich_unite_legale()
         # Labels and others
