@@ -1,8 +1,16 @@
+import json
 import sqlite3
 
+from data_pipelines_annuaire.workflows.data_pipelines.elasticsearch.data_enrichment import (
+    format_dirigeants_pm,
+    format_personnes_physiques,
+)
 from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.dirigeants import (
     preprocess_dirigeant_pm,
     preprocess_dirigeant_pp,
+)
+from data_pipelines_annuaire.workflows.data_pipelines.etl.sqlite.queries.dirigeants import (
+    DATE_DEMISSION,
 )
 from data_pipelines_annuaire.workflows.data_pipelines.rne.database.map_rne import (
     map_rne_dirigeant_pp_to_ul,
@@ -67,3 +75,57 @@ def test_preprocess_dirigeant_pm_keeps_one_row_per_role():
         "Commissaire aux comptes titulaire",
         "Président de SAS",
     ]
+
+
+def personne(prenoms, date_de_naissance, role, role_description, date_demission=None):
+    return {
+        "siren": "123456789",
+        "nom": "DE MAUPASSANT",
+        "prenoms": prenoms,
+        "nom_usage": None,
+        "date_de_naissance": date_de_naissance,
+        "nationalite": None,
+        "date_mise_a_jour": "1893-07-06",
+        "role": role,
+        "role_description": role_description,
+        "date_demission": date_demission,
+    }
+
+
+def test_format_dirigeants_index_date_demission_only_when_set():
+    pp = personne("GUY", "1850-08", "30", "Gérant", date_demission="1890-06-30")
+    pm = {
+        "siren": "123456789",
+        "siren_dirigeant": "987654321",
+        "denomination": "BEL AMI",
+        "role_description": "Président de SAS",
+        "forme_juridique": "5710",
+        "date_mise_a_jour": "1893-07-06",
+    }
+    personnes, _ = format_personnes_physiques(
+        json.dumps(
+            [pp | {"est_protege": 0}, pp | {"est_protege": 0, "date_demission": None}]
+        )
+    )
+    dirigeants_pm, _ = format_dirigeants_pm(
+        json.dumps(
+            [pm | {"date_demission": "1890-06-30"}, pm | {"date_demission": None}]
+        )
+    )
+    assert [d.get("date_demission") for d in personnes] == ["1890-06-30", None]
+    assert "date_demission" not in personnes[1]
+    assert [d.get("date_demission") for d in dirigeants_pm] == ["1890-06-30", None]
+    assert "date_demission" not in dirigeants_pm[1]
+
+
+def test_date_demission_only_when_mention_demission_is_set():
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE dirigeant_pp (mention_demission, date_mention_demission)"
+    )
+    conn.executemany(
+        "INSERT INTO dirigeant_pp VALUES (?, ?)",
+        [(1, "1890-06-30"), (0, "1890-06-30"), (None, "1890-06-30"), (None, None)],
+    )
+    rows = conn.execute(f"SELECT {DATE_DEMISSION} FROM dirigeant_pp").fetchall()
+    assert rows == [("1890-06-30",), (None,), (None,), (None,)]
