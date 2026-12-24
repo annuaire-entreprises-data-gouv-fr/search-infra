@@ -20,18 +20,18 @@ COLTER_CONFIG = DataSourceConfig(
             "resource_id": "2f4f901d-e3ce-4760-b122-56a311340fc4",
             "destination": f"{DataSourceConfig.base_tmp_folder}/colter/deps-download.csv",
         },
-        "colter_epci": {
+        "colter_epci_communes": {
             "url": "https://www.collectivites-locales.gouv.fr/etudes-et-statistiques/acces-aux-statistiques-par-thematique/perimetre-des-intercommunalites/liste-et-composition-des-epci-fiscalite-propre",
             # The list is not available straight away the 1st of the year
             # So we take the current year once available, otherwise we fallback to the previous year
-            "pattern": "Liste des EPCI au 1er janvier %%current_or_previous_year%% (xls)",
-            "destination": f"{DataSourceConfig.base_tmp_folder}/colter/epci-download.xlsx",
+            "pattern": "Composition communale des EPCI au 1er janvier %%current_or_previous_year%% (xls)",
+            "destination": f"{DataSourceConfig.base_tmp_folder}/colter/epci-communes-download.xlsx",
         },
-        "colter_communes": {
-            "url": f"{DATA_GOUV_BASE_URL}1e3493b3-7fc0-4005-8aa7-240bdf17e617",
-            "resource_id": "1e3493b3-7fc0-4005-8aa7-240bdf17e617",
-            "destination": f"{DataSourceConfig.base_tmp_folder}/colter/communes-download.csv",
-            "encoding": "latin-1",
+        # A few islands like Ouessant do not belong to any EPCI so they have their own list
+        "colter_communes_isolees": {
+            "url": "https://www.collectivites-locales.gouv.fr/etudes-et-statistiques/acces-aux-statistiques-par-thematique/perimetre-des-intercommunalites/liste-et-composition-des-epci-fiscalite-propre",
+            "pattern": "Liste des communes isolées non rattachées à un EPCI à FP",
+            "destination": f"{DataSourceConfig.base_tmp_folder}/colter/communes-isolees-download.xlsx",
         },
     },
     url_object_storage=f"{OBJECT_STORAGE_BASE_URL}colter/latest/colter.csv",
