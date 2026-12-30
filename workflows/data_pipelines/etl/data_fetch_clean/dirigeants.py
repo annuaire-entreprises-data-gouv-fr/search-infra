@@ -10,7 +10,7 @@ from data_pipelines_annuaire.workflows.data_pipelines.elasticsearch.data_enrichm
 # so any value sets on a PM dirigeant is not conserved
 QUALITES_ARTISAN = {
     "artisan": "Artisan",
-    "artisan d'art": "Artisan d'art",
+    "artisan d'art": "Artisan en métier d'art",
     "maitre artisan": "Maître artisan",
     "artisan maitre": "Maître artisan",
     "titre maitre artisan": "Maître artisan",

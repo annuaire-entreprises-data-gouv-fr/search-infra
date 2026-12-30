@@ -144,7 +144,7 @@ def test_date_demission_only_when_mention_demission_is_set():
     "value, expected",
     [
         ("ARTISAN", "Artisan"),
-        ("Artisan d'art", "Artisan d'art"),
+        ("Artisan d'art", "Artisan en métier d'art"),
         ("MAITRE ARTISAN", "Maître artisan"),
         ("titre artisan maître", "Maître artisan"),
         ("  Maître   Artisan  ", "Maître artisan"),
