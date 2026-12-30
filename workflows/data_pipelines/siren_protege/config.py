@@ -31,3 +31,6 @@ SIREN_PROTEGE_CONFIG = DataSourceConfig(
     file_name="siren_protege",
     is_public=False,
 )
+
+# Written by the ETL and read by the weekly suivi DAG.
+UNMATCHED_FILE_NAME = "unmatched_dirigeants.csv"
