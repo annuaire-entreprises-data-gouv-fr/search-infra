@@ -4,6 +4,14 @@ procedure_collective_rules:
   # Rules:
   # 1. An exact match on `nature`
   # 2. `complementJugement` should include the string in `complement_contains` [optional]
+  # 3. `complementJugement` should start with one of `complement_startswith` [optional]
+  #    Prefixes are written in lowercase with straight apostrophes
+  #
+  # The statut "cloture" means the procedure is over. It is needed when the famille
+  # of the annonce is not "Jugement de clôture".
+  #
+  # Annonces from the famille "Extrait de jugement" are ignored when their statut is null
+  # so the previous jugement still applies.
 
   ##########################
   # Liquidation judiciaire #
@@ -108,11 +116,6 @@ procedure_collective_rules:
   # Clôtures #
   ############
 
-  # "famille": "Extrait de jugement" - to implement - edge case
-  - nature: "Jugement de plan de redressement"
-    complement_contains: "continuation de l’activité"
-    statut: null
-
   - nature: "Jugement de clôture pour insuffisance d'actif"
     statut: null
 
@@ -143,6 +146,138 @@ procedure_collective_rules:
     statut: null
 
   - nature: "Autre jugement de clôture"
+    statut: null
+
+  ########################
+  # Extraits de jugement #
+  ########################
+
+  - nature: "Jugement prononçant la résolution du plan de redressement et la liquidation judiciaire"
+    statut: "liquidation_judiciaire"
+
+  - nature: "Jugement mettant fin à la procédure de redressement judiciaire"
+    statut: "cloture"
+
+  - nature: "Jugement mettant fin à la procédure de sauvegarde"
+    statut: "cloture"
+
+  - nature: "Jugement mettant fin à la procédure de sauvegarde accélérée"
+    statut: "cloture"
+
+  - nature: "Jugement mettant fin à la procédure de sauvegarde financière accélérée"
+    statut: "cloture"
+
+  - nature: "Jugement mettant fin à la procédure de traitement de sortie de crise"
+    statut: "cloture"
+
+  # Some tribunaux publish every jugement under this nature
+  # so only the beginning of the complement tells what was decided
+  - nature: "Autre jugement et ordonnance"
+    complement_startswith:
+      - "ouvre la liquidation judiciaire"
+      - "ouvre les opérations de la liquidation judiciaire"
+      - "prononce la liquidation judiciaire"
+      - "jugement d'ouverture de liquidation judiciaire"
+      - "jugement prononçant la conversion en liquidation judiciaire"
+      - "jugement prononçant la résolution du plan de redressement et la liquidation judiciaire"
+    statut: "liquidation_judiciaire"
+
+  - nature: "Autre jugement et ordonnance"
+    complement_startswith:
+      - "ouvre la procédure de redressement"
+      - "jugement d'ouverture de redressement judiciaire"
+      - "jugement prononçant le redressement judiciaire"
+    statut: "redressement_judiciaire"
+
+  - nature: "Autre jugement et ordonnance"
+    complement_startswith:
+      - "ouvre la procédure de sauvegarde"
+    statut: "sauvegarde"
+
+  - nature: "Autre jugement et ordonnance"
+    complement_startswith:
+      - "clôture pour insuffisance d'actif"
+      - "clôture pour extinction du passif"
+      - "clôture la procédure de redressement"
+      - "clôture la procédure de sauvegarde"
+      - "jugement prononçant la clôture pour insuffisance d'actif"
+      - "jugement prononçant la clôture de la procédure pour insuffisance d'actif"
+      - "jugement mettant fin à la procédure de redressement judiciaire"
+    statut: "cloture"
+
+  - nature: "Autre jugement et ordonnance"
+    statut: null
+
+  - nature: "Autres jugements et ordonnances"
+    statut: null
+
+  - nature: "Jugement de plan de redressement"
+    statut: null
+
+  - nature: "Jugement arrêtant le plan de sauvegarde"
+    statut: null
+
+  - nature: "Jugement arrêtant le plan de sauvegarde accélérée"
+    statut: null
+
+  - nature: "Jugement arrêtant le plan de sauvegarde financière accélérée"
+    statut: null
+
+  - nature: "Jugement arrêtant un plan de cession"
+    statut: null
+
+  - nature: "Jugement de plan de traitement de sortie de crise"
+    statut: null
+
+  - nature: "Jugement modifiant le plan de redressement"
+    statut: null
+
+  - nature: "Jugement modifiant le plan de sauvegarde"
+    statut: null
+
+  - nature: "Jugement modifiant le plan de sauvegarde financière accélérée"
+    statut: null
+
+  - nature: "Jugement modifiant le plan de continuation"
+    statut: null
+
+  - nature: "Jugement modifiant le plan de cession"
+    statut: null
+
+  - nature: "Jugement modifiant le plan de traitement de sortie de crise"
+    statut: null
+
+  - nature: "Jugement prononçant la résolution du plan de redressement"
+    statut: null
+
+  - nature: "Jugement prononçant la résolution du plan de cession"
+    statut: null
+
+  - nature: "Jugement modifiant la date de cessation des paiements"
+    statut: null
+
+  - nature: "Jugement de reprise de la procédure de liquidation judiciaire"
+    statut: null
+
+  - nature: "Jugement autorisant la reprise des poursuites individuelles des créanciers"
+    statut: null
+
+  - nature: "Jugement d'interdiction de gérer"
+    statut: null
+
+  - nature: "Jugement d'interdiction de gérer Loi de 1985"
+    statut: null
+
+  - nature: "Jugement de faillite personnelle"
+    statut: null
+
+  - nature: "Jugement de faillite personnelle Loi de 1985"
+    statut: null
+
+  - nature: "Ordonnance statuant sur les contestations du projet de répartition"
+    statut: null
+
+  - nature: "Clôture de la procédure à défaut d'arrêté du plan dans le délai"
     statut: null
 
   ##########

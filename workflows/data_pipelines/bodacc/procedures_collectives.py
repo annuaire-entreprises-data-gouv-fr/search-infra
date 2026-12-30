@@ -37,11 +37,21 @@ _OUTPUT_COLUMNS = [
 
 _RULES_PATH = Path(__file__).parent / "rule.yml"
 
+_FAMILLE_EXTRAIT = "Extrait de jugement"
+
+# Used in rule.yml when the closure is not given by the famille of the annonce
+_STATUT_CLOTURE = "cloture"
+
 
 def _load_procedure_collective_rules() -> list[dict]:
     with open(_RULES_PATH, encoding="utf-8") as f:
         data = yaml.safe_load(f)
     return data["procedure_collective_rules"]
+
+
+def _normalize_complement(complement: str) -> str:
+    """Lowercase the text and use straight apostrophes, like the prefixes in rule.yml."""
+    return (complement or "").strip().lower().replace("’", "'")
 
 
 def _apply_procedure_collective_rules(
@@ -61,6 +71,10 @@ def _apply_procedure_collective_rules(
             not complement_jugement
             or rule["complement_contains"].lower() not in complement_jugement.lower()
         ):
+            continue
+        if "complement_startswith" in rule and not _normalize_complement(
+            complement_jugement
+        ).startswith(tuple(rule["complement_startswith"])):
             continue
         return rule.get("statut")
 
@@ -95,7 +109,7 @@ def _parse_jugement_json(jugement_str: str) -> dict:
         return {"famille": "", "nature": "", "complementJugement": "", "date": ""}
 
 
-def _process_procedure_chunk(chunk: pd.DataFrame) -> pd.DataFrame:
+def _process_procedure_chunk(chunk: pd.DataFrame, rules: list[dict]) -> pd.DataFrame:
     """Traiter un chunk de données procédures collectives."""
     # Un avis de procédure collective peut concerner qu'une ou plusieurs "personnes"
     chunk = extract_sirens_from_listepersonnes(chunk)
@@ -120,9 +134,8 @@ def _process_procedure_chunk(chunk: pd.DataFrame) -> pd.DataFrame:
 
     # Ces familles ne représentent pas des procédures collectives à proprement parler :
     # - "Avis de dépôt" : simple formalité de dépôt de créances
-    # - "Extrait de jugement" : cas marginaux mal catégorisés
     # - "Loi de 1967" : régime juridique obsolète
-    familles_exclues = ["Avis de dépôt", "Extrait de jugement", "Loi de 1967"]
+    familles_exclues = ["Avis de dépôt", "Loi de 1967"]
     chunk = chunk[~chunk["procedure_collective_famille"].isin(familles_exclues)]
 
     if chunk.empty:
@@ -137,6 +150,15 @@ def _process_procedure_chunk(chunk: pd.DataFrame) -> pd.DataFrame:
     chunk["date"] = chunk["jugement_parsed"].apply(
         lambda x: x.get("date", "") if x else ""
     )
+    chunk["statut"] = [
+        _apply_procedure_collective_rules(nature, complement, rules)
+        for nature, complement in zip(chunk["nature"], chunk["complement"], strict=True)
+    ]
+
+    # Most extraits de jugement do not change the procedure, like an interdiction de gérer.
+    # We drop them so they don't replace the last jugement that does.
+    is_extrait = chunk["procedure_collective_famille"] == _FAMILLE_EXTRAIT
+    chunk = chunk[~is_extrait | chunk["statut"].notna()].copy()
 
     # Garder uniquement les colonnes nécessaires
     chunk["date_publication"] = chunk["dateparution"]
@@ -146,6 +168,7 @@ def _process_procedure_chunk(chunk: pd.DataFrame) -> pd.DataFrame:
             "siren",
             "id_annonce",
             "procedure_collective_famille",
+            "statut",
             "nature",
             "complement",
             "date",
@@ -171,10 +194,12 @@ def process_procedures_collectives(raw_file_path: str, chunk_size: int) -> pd.Da
     df_full = process_discarded_announcements(df_full)
     logger.info(f"After filtering cancellations: {len(df_full)} rows")
 
+    rules = _load_procedure_collective_rules()
+
     # Traiter par chunks pour la mémoire
     for i in range(0, len(df_full), chunk_size):
         chunk = df_full.iloc[i : i + chunk_size]
-        processed = _process_procedure_chunk(chunk)
+        processed = _process_procedure_chunk(chunk, rules)
         if not processed.empty:
             chunks_processed.append(processed)
 
@@ -184,17 +209,6 @@ def process_procedures_collectives(raw_file_path: str, chunk_size: int) -> pd.Da
 
     # Concaténer tous les chunks
     df = pd.concat(chunks_processed, ignore_index=True)
-
-    # Appliquer les règles de classification
-    rules = _load_procedure_collective_rules()
-    df["statut"] = df.apply(
-        lambda row: _apply_procedure_collective_rules(
-            row["nature"],
-            row["complement"],
-            rules,
-        ),
-        axis=1,
-    )
 
     # Environ 5 dates de procédures collectives avec des dates absurdes comme 0009-12-02 ou 5025-05-27
     # Ces "erreurs" sont ignorées lors des conversions en datetime
@@ -223,7 +237,9 @@ def process_procedures_collectives(raw_file_path: str, chunk_size: int) -> pd.Da
     df = df.drop_duplicates(subset=["siren"], keep="first")
 
     # Si le dernier jugement est une clôture, la procédure n'est plus active.
-    df["is_cloture"] = df["procedure_collective_famille"].apply(_is_cloture)
+    df["is_cloture"] = df["procedure_collective_famille"].apply(_is_cloture) | (
+        df["statut"] == _STATUT_CLOTURE
+    )
 
     # Au-delà de 10 ans sans nouveau jugement, on considère la procédure
     # comme expirée. C'est une règle de précaution car les procédures
