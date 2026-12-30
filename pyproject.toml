@@ -15,7 +15,7 @@ dependencies = [
     "pytest==9.2.0",
     "pydantic==2.14.4",
     "pyproj==3.8.0",
-    "redis==8.2.0",
+    "redis==8.2.1",
     "pyarrow==26.0.1",
 ]
 
