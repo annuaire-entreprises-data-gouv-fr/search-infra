@@ -19,7 +19,7 @@ default_args = {
     default_args=default_args,
     schedule="0 0 * * *",  # Run everyday
     start_date=datetime(2026, 1, 1, tzinfo=UTC),
-    dagrun_timeout=timedelta(minutes=60 * 2),
+    dagrun_timeout=timedelta(minutes=60 * 3),
     params={},
     catchup=False,
     max_active_runs=1,
