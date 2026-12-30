@@ -157,6 +157,7 @@ class EtablissementMapping(InnerDoc):
     annee_tranche_effectif_salarie = Date()
     caractere_employeur = Keyword()
     cedex = Keyword()
+    code_aprm = Keyword()
     code_pays_etranger = Keyword()
     code_postal = Text(analyzer=annuaire_analyzer)
     # Using analyzer to be able to search using multi-match
@@ -227,6 +228,7 @@ class SiegeMapping(InnerDoc):
     annee_tranche_effectif_salarie = Date()
     caractere_employeur = Keyword()
     cedex = Keyword()
+    code_aprm = Keyword()
     code_pays_etranger = Keyword()
     code_postal = Keyword()
     commune = Keyword()
