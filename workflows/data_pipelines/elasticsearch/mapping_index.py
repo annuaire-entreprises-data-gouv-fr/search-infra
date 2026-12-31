@@ -150,7 +150,6 @@ class SuccessionMapping(InnerDoc):
 
 class EtablissementMapping(InnerDoc):
     activite_principale = Keyword()
-    activite_principale_naf25 = Keyword()
     activite_principale_registre_metier = Keyword()
     adresse = Text(analyzer=annuaire_analyzer)
     ancien_siege = Boolean()
@@ -221,7 +220,6 @@ class EtablissementMapping(InnerDoc):
 
 class SiegeMapping(InnerDoc):
     activite_principale = Keyword()
-    activite_principale_naf25 = Keyword()
     activite_principale_registre_metier = Keyword()
     adresse = Text(analyzer=annuaire_analyzer)
     annee_tranche_effectif_salarie = Date()
@@ -347,7 +345,6 @@ class UniteLegaleMapping(InnerDoc):
 
     a_acces_espace_agent = Boolean()
     activite_principale_unite_legale = Keyword()
-    activite_principale_naf25_unite_legale = Keyword()
     annee_categorie_entreprise = Date()
     annee_tranche_effectif_salarie = Date()
     bilan_financier = Nested(BilanFinancierMapping)

@@ -1,6 +1,5 @@
 SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
             unite_legale.activite_principale_unite_legale,
-            unite_legale.activite_principale_naf25_unite_legale,
             unite_legale.caractere_employeur,
             unite_legale.categorie_entreprise,
             unite_legale.date_creation_unite_legale,
@@ -88,7 +87,6 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
             (SELECT json_group_array(
                     json_object(
                         'activite_principale',activite_principale,
-                        'activite_principale_naf25',activite_principale_naf25,
                         'activite_principale_registre_metier',
                         activite_principale_registre_metier,
                         'ancien_siege',ancien_siege,
@@ -151,7 +149,6 @@ SELECT_FIELDS_TO_INDEX_QUERY = """SELECT
                     (
                         SELECT
                         etablissement.activite_principale,
-                        etablissement.activite_principale_naf25,
                         etablissement.activite_principale_registre_metier,
                         etablissement.ancien_siege,
                         etablissement.caractere_employeur,

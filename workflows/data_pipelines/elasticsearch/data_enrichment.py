@@ -20,7 +20,7 @@ from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.etabl
 
 logger = logging.getLogger(__name__)
 
-sections_NAF = load_file("sections_codes_naf.json")
+sections_NAF25 = load_file("sections_codes_naf25.json")
 mapping_dep_to_reg = load_file("dep_to_reg.json")
 mapping_commune_to_epci = load_file("epci.json")
 administration_nature_juridique = set(
@@ -273,12 +273,9 @@ def is_association(nature_juridique_unite_legale, identifiant_association):
 
 # Section activité principale
 def label_section_from_activite(activite_principale_unite_legale):
-    if activite_principale_unite_legale is not None:
-        code_naf = activite_principale_unite_legale[:2]
-        section_activite_principale = sections_NAF.get(code_naf, None)
-        return section_activite_principale
-    else:
-        return None
+    # Closed entreprises kept their former NAF code so they have no section.
+    # The same letter sometimes means another sector in the former nomenclatures.
+    return sections_NAF25.get(activite_principale_unite_legale)
 
 
 # Région
