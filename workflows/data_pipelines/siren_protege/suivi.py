@@ -21,6 +21,11 @@ logger = logging.getLogger(__name__)
 
 NAMES_CONFIRMATION_DELAY_DAYS = 4
 UNMATCHED_MAX_AGE_DAYS = 60
+# We receive around 40 accepted requests per month so a long pause
+# suggests the Démarche Numérique form or its integration no longer works.
+# Moreover with a 30 days notice period, 14 days with no dossier accepted
+# may require specific actions.
+MAX_DAYS_WITHOUT_NEW_DOSSIER = 14
 NON_LEGACY_OPTIONAL_COLUMNS = {"motif", "prenoms", "date_de_naissance"}
 NON_LEGACY_REQUIRED_COLUMNS = [
     column for column in GRIST_COLUMN_NAMES if column not in NON_LEGACY_OPTIONAL_COLUMNS
@@ -175,5 +180,35 @@ def notify_unmatched_dirigeants() -> None:
         f"pas masquées, le nom, le premier prénom ou la date de naissance sont à "
         f"corriger dans Grist :</p>"
         f"<ul>{''.join(items)}</ul>"
+    )
+    tchap.send_message(message, room_id=TCHAP_BOT_SUPPORT_ROOM_ID)
+
+
+def notify_no_recent_dossier() -> None:
+    """
+    Send a notification on the support Tchap channel if no new dossier has been
+    added to Grist for more than N days.
+    """
+    df = DemarcheNumeriqueProcessor().grist_table.read()
+    last_date_ajout = max(df["date_ajout"].str.strip(), default="")
+    logger.info(f"Last dossier added to Grist on: {last_date_ajout or 'never'}.")
+    oldest_accepted_date = (
+        datetime.now(tz=UTC).date() - timedelta(days=MAX_DAYS_WITHOUT_NEW_DOSSIER)
+    ).isoformat()
+    header = f"airflow : {get_current_context()['dag'].dag_id}"
+    if last_date_ajout >= oldest_accepted_date:
+        tchap.send_message(
+            f"<p>{Notification.Status.SUCCESS.value} {header}</p>"
+            f"<p>Dernier dossier ajouté dans Grist le {last_date_ajout}.</p>",
+            "notice",
+            room_id=TCHAP_BOT_SUPPORT_ROOM_ID,
+        )
+        return
+    message = (
+        f"<p>{Notification.Status.WARNING.value} {header}</p>"
+        f"<p>Aucun dossier ajouté dans Grist depuis plus de "
+        f"{MAX_DAYS_WITHOUT_NEW_DOSSIER} jours (dernier ajout : "
+        f"{last_date_ajout or 'aucun'}). Le formulaire Démarche Numérique ou son "
+        f"intégration ne fonctionne peut-être plus.</p>"
     )
     tchap.send_message(message, room_id=TCHAP_BOT_SUPPORT_ROOM_ID)

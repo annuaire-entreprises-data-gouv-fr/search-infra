@@ -32,9 +32,14 @@ def suivi_siren_protege():
     def notify_unmatched_dirigeants():
         return suivi.notify_unmatched_dirigeants()
 
+    @task
+    def notify_no_recent_dossier():
+        return suivi.notify_no_recent_dossier()
+
     notify_names_not_verified()
     notify_missing_fields()
     notify_unmatched_dirigeants()
+    notify_no_recent_dossier()
 
 
 suivi_siren_protege()
