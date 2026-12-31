@@ -77,7 +77,8 @@ def process_unites_legales(chunk_unites_legales_sqlite):
         # Activite principale
         unite_legale_processed["section_activite_principale"] = (
             label_section_from_activite(
-                unite_legale["activite_principale_unite_legale"]
+                unite_legale["activite_principale_unite_legale"],
+                unite_legale["nomenclature_activite_principale_unite_legale"],
             )
         )
 

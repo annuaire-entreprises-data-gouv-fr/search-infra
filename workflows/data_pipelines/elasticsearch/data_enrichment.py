@@ -20,7 +20,9 @@ from data_pipelines_annuaire.workflows.data_pipelines.etl.data_fetch_clean.etabl
 
 logger = logging.getLogger(__name__)
 
+sections_NAF = load_file("sections_codes_naf.json")
 sections_NAF25 = load_file("sections_codes_naf25.json")
+sections_NAF_1993_2003 = load_file("sections_codes_naf_1993_2003.json")
 mapping_dep_to_reg = load_file("dep_to_reg.json")
 mapping_commune_to_epci = load_file("epci.json")
 administration_nature_juridique = set(
@@ -272,9 +274,20 @@ def is_association(nature_juridique_unite_legale, identifiant_association):
 
 
 # Section activité principale
-def label_section_from_activite(activite_principale_unite_legale):
-    # Closed entreprises kept their former NAF code so they have no section.
-    # The same letter sometimes means another sector in the former nomenclatures.
+def label_section_from_activite(
+    activite_principale_unite_legale, nomenclature_activite_principale_unite_legale
+):
+    if activite_principale_unite_legale is None:
+        return None
+    # Closed entreprises kept the NAF code in force when they closed while only active ones were migrated to the NAF 2025.
+    # Sections are not compatible between nomenclatures. That's why we need multiple mappings.
+    # E.g. : real estate is in section K in the NAF 1993 and 2003, L in the NAF 2008 and M in the NAF 2025
+    division = activite_principale_unite_legale[:2]
+    if nomenclature_activite_principale_unite_legale == "NAFRev2":
+        return sections_NAF.get(division)
+    if nomenclature_activite_principale_unite_legale in ("NAF1993", "NAFRev1"):
+        return sections_NAF_1993_2003.get(division)
+    # NAP codes used before 1993 have no section so they are not found here
     return sections_NAF25.get(activite_principale_unite_legale)
 
 
