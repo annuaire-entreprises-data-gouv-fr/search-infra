@@ -1,6 +1,4 @@
-import json
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pandas as pd
@@ -41,7 +39,7 @@ def row(
 
 
 def preprocess(tmp_path, monkeypatch, rows, columns=None):
-    """Run preprocess_data on a fake Grist table and return the CSV path and the last insertion date."""
+    """Run preprocess_data on a fake Grist table and return the CSV path."""
     module = "data_pipelines_annuaire.workflows.data_pipelines.siren_protege.processor"
     grist_df = pd.DataFrame(rows, columns=columns, dtype=str)
     monkeypatch.setattr(f"{module}.Variable.get", lambda key: key)
@@ -50,15 +48,10 @@ def preprocess(tmp_path, monkeypatch, rows, columns=None):
     )
     processor = SirenProtegeProcessor.__new__(SirenProtegeProcessor)
     processor.config = replace(SIREN_PROTEGE_CONFIG, tmp_folder=str(tmp_path))
-    processor.metadata_path = str(tmp_path / "metadata.json")
 
     processor.preprocess_data()
 
-    metadata = json.loads((tmp_path / "metadata.json").read_text())
-    return (
-        tmp_path / "siren_protege.csv",
-        metadata[SirenProtegeProcessor.METADATA_KEY_LAST_INSERT],
-    )
+    return tmp_path / "siren_protege.csv"
 
 
 def read(path):
@@ -66,7 +59,7 @@ def read(path):
 
 
 def test_preprocess_data(tmp_path, monkeypatch):
-    path, _ = preprocess(
+    path = preprocess(
         tmp_path,
         monkeypatch,
         [
@@ -98,7 +91,7 @@ def test_preprocess_data_csv_round_trip(tmp_path, monkeypatch):
         "date_ajout": "2026-11-02",
     }
 
-    path, _ = preprocess(tmp_path, monkeypatch, [record])
+    path = preprocess(tmp_path, monkeypatch, [record])
 
     assert b'"a, ""b""\r\nc;d\te"' in path.read_bytes()
     assert read(path) == [record]
@@ -107,28 +100,23 @@ def test_preprocess_data_csv_round_trip(tmp_path, monkeypatch):
 def test_preprocess_data_keeps_oldest_request_of_a_dirigeant(tmp_path, monkeypatch):
     newer = {**row("356000000", motif="seconde"), "date_ajout": "2026-11-10"}
 
-    path, last_insertion_date = preprocess(
+    path = preprocess(
         tmp_path, monkeypatch, [row("356000000", motif="première"), newer]
     )
 
     assert read(path) == [row("356000000", motif="première")]
-    # The newer request is not in the CSV but still counts as the last insertion
-    assert last_insertion_date == "2026-11-10"
 
 
 def test_preprocess_data_keeps_homonyms_of_other_companies(tmp_path, monkeypatch):
-    path, _ = preprocess(tmp_path, monkeypatch, [row("356000000"), row("552100554")])
+    path = preprocess(tmp_path, monkeypatch, [row("356000000"), row("552100554")])
 
     assert len(read(path)) == 2
 
 
 def test_preprocess_data_empty_table(tmp_path, monkeypatch):
-    path, last_insertion_date = preprocess(
-        tmp_path, monkeypatch, [], columns=GRIST_COLUMN_NAMES
-    )
+    path = preprocess(tmp_path, monkeypatch, [], columns=GRIST_COLUMN_NAMES)
 
     assert read(path) == []
-    assert last_insertion_date == ""
 
 
 def test_preprocess_data_missing_column(tmp_path, monkeypatch):
@@ -139,34 +127,6 @@ def test_preprocess_data_missing_column(tmp_path, monkeypatch):
             [],
             columns=[c for c in GRIST_COLUMN_NAMES if c != "motif"],
         )
-
-
-@pytest.mark.parametrize("days, fails", [(14, False), (15, True), (None, True)])
-def test_check_last_dossier_insertion_date(tmp_path, monkeypatch, days, fails):
-    context = {"ti": MagicMock()}
-    monkeypatch.setattr(
-        "data_pipelines_annuaire.workflows.data_pipelines.siren_protege."
-        "processor.get_current_context",
-        lambda: context,
-    )
-    processor = SirenProtegeProcessor.__new__(SirenProtegeProcessor)
-    processor.metadata_path = str(tmp_path / "metadata.json")
-    last_addition = (
-        ""
-        if days is None
-        else (datetime.now(tz=UTC).date() - timedelta(days=days)).isoformat()
-    )
-    (tmp_path / "metadata.json").write_text(
-        json.dumps({processor.METADATA_KEY_LAST_INSERT: last_addition})
-    )
-
-    if fails:
-        with pytest.raises(ValueError, match="more than 14 days"):
-            processor.check_last_dossier_insertion_date()
-        context["ti"].xcom_push.assert_called_once()
-    else:
-        processor.check_last_dossier_insertion_date()
-        context["ti"].xcom_push.assert_not_called()
 
 
 def test_compare_files_object_storage_publishes_privately():

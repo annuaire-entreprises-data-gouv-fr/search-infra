@@ -64,10 +64,6 @@ def data_processing_siren_protege():
     def compare_files_object_storage():
         return siren_protege_processor.compare_files_object_storage()
 
-    @task
-    def check_last_dossier_insertion_date():
-        return siren_protege_processor.check_last_dossier_insertion_date()
-
     @teardown
     @task.bash
     def clean_up():
@@ -82,7 +78,6 @@ def data_processing_siren_protege():
         >> save_date_last_modified()
         >> send_file_to_object_storage()
         >> compare_files_object_storage()
-        >> check_last_dossier_insertion_date()
         >> clean_up()
     )
 
