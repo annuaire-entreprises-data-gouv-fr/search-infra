@@ -204,6 +204,7 @@ class EtablissementMapping(InnerDoc):
             "exact": Text(analyzer=annuaire_exact_analyzer),
         },
     )
+    nomenclature_activite_principale = Keyword()
     numero_voie = Text()
     dernier_numero_voie = Text()
     region = Keyword()
@@ -262,6 +263,7 @@ class SiegeMapping(InnerDoc):
     longitude = Text()
     nom_commercial = Text(analyzer=annuaire_analyzer, fields={"keyword": Keyword()})
     a_opco = Boolean()
+    nomenclature_activite_principale = Keyword()
     region = Keyword()
     siren = Keyword(required=True)
     siret = Keyword(required=True)
@@ -416,6 +418,7 @@ class UniteLegaleMapping(InnerDoc):
     nature_juridique_unite_legale = Keyword()
     nom = Text(analyzer=annuaire_analyzer)
     nom_raison_sociale = Text(analyzer=annuaire_analyzer, fields={"keyword": Keyword()})
+    nomenclature_activite_principale_unite_legale = Keyword()
     noms_de_domaine = Keyword()
     nombre_etablissements = Integer()  # NaN can't be stored in an integer array
     nombre_etablissements_ouverts = Integer()
